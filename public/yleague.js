@@ -30,7 +30,8 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
   };
   // Läge: veckans matchups eller topplista över fantasypoäng. Topplistans period och filter sparas.
   let mode = store.get('rs.ylMode', 'mu') === 'top' ? 'top' : 'mu';
-  const topOpt = { period: 'season', avail: false, more: false, ...(store.get('rs.ylTop', null) || {}) };
+  const topOpt = { period: 'today', avail: false, more: false, ...(store.get('rs.ylTop', null) || {}) };
+  if (topOpt.v !== 2) Object.assign(topOpt, { period: 'today', v: 2 }); // "I dag" blev ny standard
   const modeBtns = root ? [...root.querySelectorAll('[data-yl-mode]')] : [];
   const paintMode = () => modeBtns.forEach((b) => { const on = b.dataset.ylMode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   paintMode();
@@ -94,7 +95,9 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
   async function loadTop(L, force) {
     const k = topKey();
     const cur = L.top?.[k];
-    if (!force && cur && (cur.loading || Date.now() - cur.at < REFRESH_MS)) return;
+    // I dag (live) uppdateras varannan minut, övriga perioder var 5:e
+    const maxAge = topOpt.period === 'today' ? 2 * 60_000 : REFRESH_MS;
+    if (!force && cur && (cur.loading || Date.now() - cur.at < maxAge)) return;
     L.top ||= {};
     L.top[k] = { ...(cur || {}), loading: true, at: cur?.at || 0 };
     try {
@@ -105,6 +108,8 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     }
     if (mode === 'top' && topKey() === k) render();
   }
+
+  setInterval(() => { if (mode === 'top' && topOpt.period === 'today' && !document.hidden) y.leagues.forEach((L) => loadTop(L)); }, 2 * 60_000);
 
   async function load() {
     clearTimeout(y.timer);
@@ -203,7 +208,7 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     </section>`;
   }
 
-  const PERIODS = [['season', 'Säsong'], ['l30', '30 dagar'], ['l7', '7 dagar']];
+  const PERIODS = [['today', 'I dag'], ['season', 'Säsong'], ['l30', '30 dagar'], ['l7', '7 dagar']];
   function ownerTag(L, i, p) {
     if (p.owner === 'FA') return '<span class="yl-st fa" title="Free agent">FA</span>';
     if (p.owner === 'W') return `<span class="yl-st w" title="På waivers${p.until ? ` till ${esc(p.until)}` : ''}">W${p.until ? ` (${esc(p.until)})` : ''}</span>`;
@@ -221,7 +226,7 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     return `<section class="yl-league yl-top">
       <div class="yl-head"><div><b><i class="yl-dot${i === 1 ? ' alt' : ''}"></i>${esc(name)}</b><span>Flest fantasypoäng</span></div></div>
       ${cur?.error && !list.length ? `<p class="mu-msg">Kunde inte hämta topplistan: ${esc(cur.error)}</p>` : ''}
-      ${!list.length && !cur?.error ? '<p class="yl-foot">Hämtar…</p>' : ''}
+      ${!list.length && !cur?.error ? `<p class="yl-foot">${cur?.players ? (topOpt.period === 'today' ? 'Ingen har fått poäng i dag än – listan fylls på när matcherna börjar.' : 'Inga spelare.') : 'Hämtar…'}</p>` : ''}
       ${list.length ? `<ol class="yl-toplist">${list.map((p, k) => `<li>
         <span class="yl-rk">${k + 1}</span>
         <div class="yl-pn"><b>${esc(p.name)}</b><span>${esc(p.team)} · ${esc(p.pos)}${p.gp != null ? ` · ${p.gp} GP` : ''}</span></div>

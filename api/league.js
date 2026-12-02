@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       const top = query(req).get('top');
       if (top) {
         // Topplista: flest fantasypoäng (utespelare + målvakter), med ägare / FA / W
-        if (!['season', 'l30', 'l7'].includes(top)) return sendJson(res, 400, { error: 'Ogiltig period' }, noStore);
+        if (!['today', 'season', 'l30', 'l7'].includes(top)) return sendJson(res, 400, { error: 'Ogiltig period' }, noStore);
         const avail = query(req).get('avail') ? 'A' : 'ALL';
         const base = `status=${avail}&cut_type=33&stat1=${statPeriod(top)}&myteam=0&sort=PTS&sdir=1`;
         const pages = await Promise.all([
@@ -97,10 +97,15 @@ export default async function handler(req, res) {
         const seen = new Set();
         const players = pages.flatMap((p) => parsePlayerList(p.html, y))
           .filter((p) => p.fp != null && !seen.has(p.id || p.name) && seen.add(p.id || p.name))
+          // I dag: bara spelare som fått poäng (före matchstart står alla på 0)
+          .filter((p) => top !== 'today' || p.fp !== 0)
           .sort((a, b) => b.fp - a.fp).slice(0, 50);
+        if (top === 'today' && !players.length && pages[0].status === 200) {
+          return sendJson(res, 200, { period: top, avail: avail === 'A', players, fetchedAt: new Date().toISOString() }, { 'Cache-Control': 'public, s-maxage=60' });
+        }
         if (!players.length) return sendJson(res, 502, { error: `Hittade inga spelare (Yahoo ${pages[0].status})` }, { 'Cache-Control': 'public, s-maxage=60' });
         return sendJson(res, 200, { period: top, avail: avail === 'A', players, fetchedAt: new Date().toISOString() },
-          { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=600' });
+          { 'Cache-Control': top === 'today' ? 'public, s-maxage=60, stale-while-revalidate=60' : 'public, s-maxage=600, stale-while-revalidate=600' });
       }
       if (query(req).get('waivers')) {
         // Spelare på waivers (Yahoos spelarlista med status W)

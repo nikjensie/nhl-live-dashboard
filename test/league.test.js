@@ -64,4 +64,5 @@ test('parsePlayerList: fantasypoäng, ägare, FA och waivers', async () => {
   assert.equal(statPeriod('season', new Date('2026-12-02')), 'S_S_2026');
   assert.equal(statPeriod('season', new Date('2027-03-02')), 'S_S_2026');
   assert.equal(statPeriod('l7'), 'S_L7');
+  assert.equal(statPeriod('today'), 'S_L');
 });
