@@ -48,3 +48,20 @@ test('parseStandings läser säsongspoäng och spelade veckor', async () => {
   assert.deepEqual(s[8], { points: 993.9, played: 7 });
   assert.deepEqual(s[11], { points: 782.5, played: 7 });
 });
+
+test('parsePlayerList: fantasypoäng, ägare, FA och waivers', async () => {
+  const { parsePlayerList, statPeriod } = await import('../lib/yleague.js');
+  const row = (id, name, tp, status, gp, fp) => `<tr><td></td><td><div></div></td><td><div class="ysf-player-name"><a class="Nowrap name F-link playernote" href="x" data-ys-playerid="${id}">${name}</a><span class="Fz-xxs">${tp}</span></div></td><td></td><td>${status}</td><td>${gp}</td><td>${fp}</td></tr>`;
+  const html = `<div id="players-table"><table><thead><tr><th></th><th></th><th>Forwards/Defensemen</th><th>Opp</th><th>Roster Status</th><th>GP*</th><th>Fan Pts</th></tr></thead><tbody>
+    ${row(6743, 'Connor McDavid', 'EDM - C', '<a href="/hockey/10098/1">Big Chill</a>', 30, '152.20')}
+    ${row(1, 'Michael Amadio', 'OTT - LW,RW', 'W (Dec 3)', 29, '52.30')}
+    ${row(2, 'Tyson Foerster', 'PHI - LW,RW', 'FA', 29, '42.20')}
+  </tbody></table></div>`;
+  const p = parsePlayerList(html, '10098');
+  assert.deepEqual(p[0], { id: 6743, name: 'Connor McDavid', team: 'EDM', pos: 'C', gp: 30, fp: 152.2, owner: 'Big Chill', ownerId: 1, until: null });
+  assert.equal(p[1].owner, 'W'); assert.equal(p[1].until, 'Dec 3');
+  assert.equal(p[2].owner, 'FA'); assert.equal(p[2].pos, 'LW,RW');
+  assert.equal(statPeriod('season', new Date('2026-12-02')), 'S_S_2026');
+  assert.equal(statPeriod('season', new Date('2027-03-02')), 'S_S_2026');
+  assert.equal(statPeriod('l7'), 'S_L7');
+});

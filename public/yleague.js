@@ -11,7 +11,8 @@ const MAX = 2;
 export function initYLeague({ store, esc, onRosters, onNotice }) {
   const root = document.querySelector('#fantasy');
   // Sökrutan ligger utanför det som ritas om, så att fokus och text står kvar
-  if (root) root.innerHTML = `<div class="yl-search"><input type="search" data-yl-q placeholder="Sök spelare – vilket lag, FA eller waivers?" autocomplete="off" enterkeyhint="search"><ul class="yl-res" hidden></ul></div><div data-yl-body></div>`;
+  if (root) root.innerHTML = `<div class="yl-mode" role="tablist" aria-label="Visa">
+      <button type="button" role="tab" data-yl-mode="mu">Matchups</button><button type="button" role="tab" data-yl-mode="top">Topplista</button></div><div class="yl-search"><input type="search" data-yl-q placeholder="Sök spelare – vilket lag, FA eller waivers?" autocomplete="off" enterkeyhint="search"><ul class="yl-res" hidden></ul></div><div data-yl-body></div>`;
   const el = root?.querySelector('[data-yl-body]');
   const qEl = root?.querySelector('[data-yl-q]');
   const resEl = root?.querySelector('.yl-res');
@@ -27,6 +28,20 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     form: null, // null | 'add' | index som byts
     timer: null,
   };
+  // Läge: veckans matchups eller topplista över fantasypoäng. Topplistans period och filter sparas.
+  let mode = store.get('rs.ylMode', 'mu') === 'top' ? 'top' : 'mu';
+  const topOpt = { period: 'season', avail: false, more: false, ...(store.get('rs.ylTop', null) || {}) };
+  const modeBtns = root ? [...root.querySelectorAll('[data-yl-mode]')] : [];
+  const paintMode = () => modeBtns.forEach((b) => { const on = b.dataset.ylMode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  paintMode();
+  modeBtns.forEach((b) => b.addEventListener('click', () => {
+    if (mode === b.dataset.ylMode) return;
+    mode = b.dataset.ylMode;
+    store.set('rs.ylMode', mode);
+    paintMode();
+    render();
+    if (mode === 'top') y.leagues.forEach((L) => loadTop(L));
+  }));
   const persist = () => store.set('rs.yleagues', y.leagues.map(({ id, team }) => ({ id, team })));
 
   const myMatchup = (L) => L.data?.matchups.find((m) => m.teams.some((t) => String(t.id) === String(L.team)));
@@ -74,8 +89,26 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     if (L.team) loadRosters(L);
   }
 
+  // Topplistan hämtas bara när den visas, och högst var 5:e minut per period och filter
+  const topKey = () => `${topOpt.period}|${topOpt.avail ? 1 : 0}`;
+  async function loadTop(L, force) {
+    const k = topKey();
+    const cur = L.top?.[k];
+    if (!force && cur && (cur.loading || Date.now() - cur.at < REFRESH_MS)) return;
+    L.top ||= {};
+    L.top[k] = { ...(cur || {}), loading: true, at: cur?.at || 0 };
+    try {
+      const j = await fetchJson(`/api/league?yahoo=${L.id}&top=${topOpt.period}${topOpt.avail ? '&avail=1' : ''}`);
+      L.top[k] = { players: j.players, fetchedAt: j.fetchedAt, at: Date.now() };
+    } catch (e) {
+      L.top[k] = { ...(cur || {}), error: e.message, at: Date.now() };
+    }
+    if (mode === 'top' && topKey() === k) render();
+  }
+
   async function load() {
     clearTimeout(y.timer);
+    if (mode === 'top') y.leagues.forEach((L) => loadTop(L));
     await Promise.all(y.leagues.map(loadLeague));
     render();
     y.timer = setTimeout(load, REFRESH_MS);
@@ -170,9 +203,44 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     </section>`;
   }
 
+  const PERIODS = [['season', 'Säsong'], ['l30', '30 dagar'], ['l7', '7 dagar']];
+  function ownerTag(L, i, p) {
+    if (p.owner === 'FA') return '<span class="yl-st fa" title="Free agent">FA</span>';
+    if (p.owner === 'W') return `<span class="yl-st w" title="På waivers${p.until ? ` till ${esc(p.until)}` : ''}">W${p.until ? ` (${esc(p.until)})` : ''}</span>`;
+    const mu = myMatchup(L);
+    const side = L.team && String(p.ownerId) === String(L.team) ? 'me'
+      : mu?.teams.some((t) => String(t.id) === String(p.ownerId)) ? 'opp' : '';
+    return `<span class="yl-st own ${side}${side && i === 1 ? ' alt' : ''}">${esc(p.owner)}</span>`;
+  }
+  function topSection(L, i) {
+    const cur = L.top?.[topKey()];
+    const name = L.data?.name || `Liga ${L.id}`;
+    const n = topOpt.more ? 50 : 25;
+    const list = cur?.players?.slice(0, n) || [];
+    const at = cur?.fetchedAt ? new Date(cur.fetchedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<section class="yl-league yl-top">
+      <div class="yl-head"><div><b><i class="yl-dot${i === 1 ? ' alt' : ''}"></i>${esc(name)}</b><span>Flest fantasypoäng</span></div></div>
+      ${cur?.error && !list.length ? `<p class="mu-msg">Kunde inte hämta topplistan: ${esc(cur.error)}</p>` : ''}
+      ${!list.length && !cur?.error ? '<p class="yl-foot">Hämtar…</p>' : ''}
+      ${list.length ? `<ol class="yl-toplist">${list.map((p, k) => `<li>
+        <span class="yl-rk">${k + 1}</span>
+        <div class="yl-pn"><b>${esc(p.name)}</b><span>${esc(p.team)} · ${esc(p.pos)}${p.gp != null ? ` · ${p.gp} GP` : ''}</span></div>
+        ${ownerTag(L, i, p)}
+        <span class="yl-fp">${p.fp.toFixed(1)}</span></li>`).join('')}</ol>` : ''}
+      ${cur?.players?.length > 25 ? `<p class="yl-foot"><button class="textbtn" data-yl-more>${topOpt.more ? 'Visa topp 25' : 'Visa topp 50'}</button></p>` : ''}
+      ${at ? `<p class="yl-foot">Från Yahoo kl. ${at}</p>` : ''}
+    </section>`;
+  }
+  function renderTop() {
+    const chips = PERIODS.map(([k, t]) => `<button type="button" class="yl-chip${topOpt.period === k ? ' on' : ''}" data-yl-period="${k}">${t}</button>`).join('')
+      + `<button type="button" class="yl-chip${topOpt.avail ? ' on' : ''}" data-yl-avail title="Bara free agents och waivers">Bara lediga</button>`;
+    el.innerHTML = `<div class="yl-chips">${chips}</div>${y.leagues.map(topSection).join('')}`;
+  }
+
   function render() {
     if (!el) return;
     if (!y.leagues.length) { el.innerHTML = form('add'); return; }
+    if (mode === 'top' && y.form == null) { renderTop(); return; }
     el.innerHTML = y.leagues.map(section).join('')
       + (y.form === 'add' ? form('add')
         : y.leagues.length < MAX ? '<p class="yl-foot yl-add"><button class="textbtn" data-yl-add>+ Lägg till liga</button></p>' : '')
@@ -191,6 +259,16 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     if (L.team) loadRosters(L);
   });
   el?.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-yl-period],[data-yl-avail],[data-yl-more]');
+    if (c) {
+      if (c.dataset.ylPeriod) topOpt.period = c.dataset.ylPeriod;
+      else if (c.hasAttribute('data-yl-avail')) topOpt.avail = !topOpt.avail;
+      else topOpt.more = !topOpt.more;
+      store.set('rs.ylTop', topOpt);
+      render();
+      y.leagues.forEach((L) => loadTop(L));
+      return;
+    }
     const t = e.target.closest('[data-yl-edit],[data-yl-remove],[data-yl-add],[data-yl-cancel]');
     if (!t) return;
     e.preventDefault();

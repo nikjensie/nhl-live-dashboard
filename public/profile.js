@@ -2,7 +2,7 @@
 // Inställningarna sparas på servern (/api/league, action profile-*) och i webbläsaren som vanligt.
 
 export const SYNC_KEYS = ['rs.yleagues', 'rs.showFantasy', 'rs.preds', 'rs.results', 'rs.theme', 'rs.sound',
-  'rs.weekSort', 'rs.onlyMine', 'rs.goalOrderAsc'];
+  'rs.weekSort', 'rs.onlyMine', 'rs.goalOrderAsc', 'rs.ylMode', 'rs.ylTop'];
 
 export function initProfile({ store, esc }) {
   const btn = document.querySelector('#profileBtn');

@@ -1,6 +1,6 @@
 import { readJson, writeJson } from '../lib/store.js';
 import { query, sendJson } from '../lib/http.js';
-import { parseLeaguePage, fetchLeaguePage, textTokens } from '../lib/yleague.js';
+import { parseLeaguePage, fetchLeaguePage, textTokens, parsePlayerList, statPeriod } from '../lib/yleague.js';
 import { parsePaste } from '../public/roster.js';
 import {
   newId, slug, validPin, hashPin, signToken, verifyToken, publicLeague, cleanRoster, applySave, MAX_FAILS, LOCK_MS,
@@ -81,6 +81,27 @@ export default async function handler(req, res) {
       // Yahoos publika ligasida -> veckans matchups. Cachas 5 minuter på Vercels edge.
       const y = query(req).get('yahoo');
       if (!/^\d{1,9}$/.test(y)) return sendJson(res, 400, { error: 'Ogiltigt lig-ID' }, noStore);
+      const top = query(req).get('top');
+      if (top) {
+        // Topplista: flest fantasypoäng (utespelare + målvakter), med ägare / FA / W
+        if (!['season', 'l30', 'l7'].includes(top)) return sendJson(res, 400, { error: 'Ogiltig period' }, noStore);
+        const avail = query(req).get('avail') ? 'A' : 'ALL';
+        const base = `status=${avail}&cut_type=33&stat1=${statPeriod(top)}&myteam=0&sort=PTS&sdir=1`;
+        const pages = await Promise.all([
+          fetchLeaguePage(y, `players?${base}&pos=P`), fetchLeaguePage(y, `players?${base}&pos=P&count=25`),
+          fetchLeaguePage(y, `players?${base}&pos=G`),
+        ]);
+        if (query(req).get('debug') === '1') {
+          return sendJson(res, 200, pages.map((p) => ({ status: p.status, url: p.url, players: parsePlayerList(p.html, y).slice(0, 3) })), noStore);
+        }
+        const seen = new Set();
+        const players = pages.flatMap((p) => parsePlayerList(p.html, y))
+          .filter((p) => p.fp != null && !seen.has(p.id || p.name) && seen.add(p.id || p.name))
+          .sort((a, b) => b.fp - a.fp).slice(0, 50);
+        if (!players.length) return sendJson(res, 502, { error: `Hittade inga spelare (Yahoo ${pages[0].status})` }, { 'Cache-Control': 'public, s-maxage=60' });
+        return sendJson(res, 200, { period: top, avail: avail === 'A', players, fetchedAt: new Date().toISOString() },
+          { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=600' });
+      }
       if (query(req).get('waivers')) {
         // Spelare på waivers (Yahoos spelarlista med status W)
         const wp = await fetchLeaguePage(y, 'players?status=W&pos=P&sort=AR&sdir=1');
