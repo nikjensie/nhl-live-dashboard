@@ -975,3 +975,4 @@ body.no-matchup .viewnav [data-view="matchup"], body.no-matchup .tabbar [data-ta
 .yl-rk { font-size: 11px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
 .yl-fp { font: 700 13.5px/1 var(--num); text-align: right; font-variant-numeric: tabular-nums; }
 .yl-toplist .yl-st { max-width: 120px; }
+.yl-fp.live { color: var(--live, #ef4444); }

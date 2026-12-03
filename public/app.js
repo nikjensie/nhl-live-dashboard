@@ -1247,6 +1247,7 @@ function go(date) {
   $('#todayBtn').hidden = !date;
   fetchScores();
   if (FANTASY || DEMO) fetchFantasy(); // trupperna för den valda dagen
+  yl?.dateChanged(); // topplistans "dag" följer kalendern
 }
 
 document.querySelector('.tabbar').addEventListener('click', (e) => {
@@ -1315,6 +1316,7 @@ matchup.init();
 const yl = !FANTASY && !DEMO ? initYLeague({
   store, esc,
   onNotice: (m) => notice(m, 9000),
+  getDate: () => state.date, // vald dag i kalendern (null = i dag)
   onRosters(r) { state.ylea = r; rebuildMarks(); if (state.scores) renderAll(); },
 }) : null;
 yl?.start();

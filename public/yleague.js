@@ -4,11 +4,12 @@
 // liga 1 orange/ljusblå, liga 2 röd/mörkblå.
 
 import { nhlAbbr, splitName } from './marks.js';
+import { fantasyPoints } from './roster.js';
 
 const REFRESH_MS = 5 * 60_000;
 const MAX = 2;
 
-export function initYLeague({ store, esc, onRosters, onNotice }) {
+export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => null }) {
   const root = document.querySelector('#fantasy');
   // Sökrutan ligger utanför det som ritas om, så att fokus och text står kvar
   if (root) root.innerHTML = `<div class="yl-mode" role="tablist" aria-label="Visa">
@@ -88,28 +89,52 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     }
     render();
     if (L.team) loadRosters(L);
+    // Dagens topplista behöver ligans lag för att hitta ägarna
+    if (mode === 'top' && topOpt.period === 'today' && L.data && !L.owners) loadTop(L, true);
   }
 
-  // Topplistan hämtas bara när den visas, och högst var 5:e minut per period och filter
-  const topKey = () => `${topOpt.period}|${topOpt.avail ? 1 : 0}`;
+  // Topplistan hämtas bara när den visas, och högst var 5:e minut per period och filter.
+  // "Dag" följer datumet i kalendern och räknas fram ur NHL:s matchstatistik (/api/fstats)
+  // med ligans poängsystem – Yahoos spelarlista kan bara visa dagens datum.
+  const dayDate = () => getDate() || '';
+  const topKey = () => `${topOpt.period === 'today' ? `day:${dayDate()}` : topOpt.period}|${topOpt.avail ? 1 : 0}`;
+  function ownerOf(L, p) {
+    const o = L.owners?.get(key(p.team, p.name)) || L.byLast?.get(lastKey(p.team, p.name));
+    if (o) return { owner: o.name, ownerId: o.id };
+    const k = key(p.team, p.name);
+    if (L.waivers?.has(k)) return { owner: 'W', until: L.waivers.get(k) || null };
+    return { owner: 'FA' };
+  }
   async function loadTop(L, force) {
     const k = topKey();
     const cur = L.top?.[k];
-    // I dag (live) uppdateras varannan minut, övriga perioder var 5:e
-    const maxAge = topOpt.period === 'today' ? 2 * 60_000 : REFRESH_MS;
+    const day = topOpt.period === 'today';
+    // Dagens lista uppdateras varannan minut, en avslutad dag behöver inte hämtas om
+    const maxAge = day ? (dayDate() ? 30 * 60_000 : 2 * 60_000) : REFRESH_MS;
     if (!force && cur && (cur.loading || Date.now() - cur.at < maxAge)) return;
     L.top ||= {};
     L.top[k] = { ...(cur || {}), loading: true, at: cur?.at || 0 };
     try {
-      const j = await fetchJson(`/api/league?yahoo=${L.id}&top=${topOpt.period}${topOpt.avail ? '&avail=1' : ''}`);
-      L.top[k] = { players: j.players, fetchedAt: j.fetchedAt, at: Date.now() };
+      if (day) {
+        const date = dayDate();
+        const [fs] = await Promise.all([fetchJson(`/api/fstats${date ? `?date=${date}` : ''}`), loadSearchData()]);
+        let players = (fs.players || []).map((p) => ({
+          name: p.name, team: p.team, pos: p.pos, gp: null, live: p.live, fp: fantasyPoints(p, p.goalie), ...ownerOf(L, p),
+        })).filter((p) => p.fp !== 0);
+        if (topOpt.avail) players = players.filter((p) => p.owner === 'FA' || p.owner === 'W');
+        players.sort((a, b) => b.fp - a.fp);
+        L.top[k] = { players: players.slice(0, 50), fetchedAt: new Date().toISOString(), at: Date.now(), source: 'nhl', games: (fs.games || []).length };
+      } else {
+        const j = await fetchJson(`/api/league?yahoo=${L.id}&top=${topOpt.period}${topOpt.avail ? '&avail=1' : ''}`);
+        L.top[k] = { players: j.players, fetchedAt: j.fetchedAt, at: Date.now() };
+      }
     } catch (e) {
-      L.top[k] = { ...(cur || {}), error: e.message, at: Date.now() };
+      L.top[k] = { ...(cur || {}), loading: false, error: e.message, at: Date.now() };
     }
     if (mode === 'top' && topKey() === k) render();
   }
 
-  setInterval(() => { if (mode === 'top' && topOpt.period === 'today' && !document.hidden) y.leagues.forEach((L) => loadTop(L)); }, 2 * 60_000);
+  setInterval(() => { if (mode === 'top' && topOpt.period === 'today' && !dayDate() && !document.hidden) y.leagues.forEach((L) => loadTop(L)); }, 2 * 60_000);
 
   async function load() {
     clearTimeout(y.timer);
@@ -208,7 +233,8 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     </section>`;
   }
 
-  const PERIODS = [['today', 'I dag'], ['season', 'Säsong'], ['l30', '30 dagar'], ['l7', '7 dagar']];
+  const dayLabel = () => (dayDate() ? new Date(`${dayDate()}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : 'I dag');
+  const PERIODS = [['today', null], ['season', 'Säsong'], ['l30', '30 dagar'], ['l7', '7 dagar']];
   function ownerTag(L, i, p) {
     if (p.owner === 'FA') return '<span class="yl-st fa" title="Free agent">FA</span>';
     if (p.owner === 'W') return `<span class="yl-st w" title="På waivers${p.until ? ` till ${esc(p.until)}` : ''}">W${p.until ? ` (${esc(p.until)})` : ''}</span>`;
@@ -224,20 +250,20 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
     const list = cur?.players?.slice(0, n) || [];
     const at = cur?.fetchedAt ? new Date(cur.fetchedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : '';
     return `<section class="yl-league yl-top">
-      <div class="yl-head"><div><b><i class="yl-dot${i === 1 ? ' alt' : ''}"></i>${esc(name)}</b><span>Flest fantasypoäng</span></div></div>
+      <div class="yl-head"><div><b><i class="yl-dot${i === 1 ? ' alt' : ''}"></i>${esc(name)}</b><span>Flest fantasypoäng${topOpt.period === 'today' ? ` · ${dayDate() ? esc(dayLabel()) : 'i dag'}` : ''}</span></div></div>
       ${cur?.error && !list.length ? `<p class="mu-msg">Kunde inte hämta topplistan: ${esc(cur.error)}</p>` : ''}
-      ${!list.length && !cur?.error ? `<p class="yl-foot">${cur?.players ? (topOpt.period === 'today' ? 'Ingen har fått poäng i dag än – listan fylls på när matcherna börjar.' : 'Inga spelare.') : 'Hämtar…'}</p>` : ''}
+      ${!list.length && !cur?.error ? `<p class="yl-foot">${cur?.players ? (topOpt.period === 'today' ? (cur.games ? 'Ingen har fått poäng än – listan fylls på under matcherna.' : dayDate() ? 'Inga matcher den dagen.' : 'Ingen har fått poäng i dag än – listan fylls på när matcherna börjar.') : 'Inga spelare.') : 'Hämtar…'}</p>` : ''}
       ${list.length ? `<ol class="yl-toplist">${list.map((p, k) => `<li>
         <span class="yl-rk">${k + 1}</span>
         <div class="yl-pn"><b>${esc(p.name)}</b><span>${esc(p.team)} · ${esc(p.pos)}${p.gp != null ? ` · ${p.gp} GP` : ''}</span></div>
         ${ownerTag(L, i, p)}
-        <span class="yl-fp">${p.fp.toFixed(1)}</span></li>`).join('')}</ol>` : ''}
+        <span class="yl-fp${p.live ? ' live' : ''}"${p.live ? ' title="Matchen pågår"' : ''}>${p.fp.toFixed(1)}</span></li>`).join('')}</ol>` : ''}
       ${cur?.players?.length > 25 ? `<p class="yl-foot"><button class="textbtn" data-yl-more>${topOpt.more ? 'Visa topp 25' : 'Visa topp 50'}</button></p>` : ''}
-      ${at ? `<p class="yl-foot">Från Yahoo kl. ${at}</p>` : ''}
+      ${at ? `<p class="yl-foot">${cur.source === 'nhl' ? `Uträknat ur NHL:s matchstatistik kl. ${at} · ägare enligt nuvarande trupper` : `Från Yahoo kl. ${at}`}</p>` : ''}
     </section>`;
   }
   function renderTop() {
-    const chips = PERIODS.map(([k, t]) => `<button type="button" class="yl-chip${topOpt.period === k ? ' on' : ''}" data-yl-period="${k}">${t}</button>`).join('')
+    const chips = PERIODS.map(([k, t]) => `<button type="button" class="yl-chip${topOpt.period === k ? ' on' : ''}" data-yl-period="${k}">${t ?? dayLabel()}</button>`).join('')
       + `<button type="button" class="yl-chip${topOpt.avail ? ' on' : ''}" data-yl-avail title="Bara free agents och waivers">Bara lediga</button>`;
     el.innerHTML = `<div class="yl-chips">${chips}</div>${y.leagues.map(topSection).join('')}`;
   }
@@ -382,6 +408,9 @@ export function initYLeague({ store, esc, onRosters, onNotice }) {
 
   return {
     start: load,
+    dateChanged() {
+      if (mode === 'top' && topOpt.period === 'today') { render(); y.leagues.forEach((L) => loadTop(L)); }
+    },
     refresh() {
       const stale = y.leagues.some((L) => !L.data || Date.now() - Date.parse(L.data.fetchedAt) > REFRESH_MS);
       if (stale) load();
