@@ -2,6 +2,7 @@
 // och appuppdateringar. Gör ingenting i en vanlig webbläsare.
 //
 // Inställningarna sparas i rs.push (följer med profilen) och skickas till telefonen (Rinkside-pluginen),
+// men om notiser är på gäller varje telefon för sig (rs.pushOn, följer inte med profilen),
 // som själv avgör tysta timmar, kanaler och bevakade lag när en notis kommer – även när appen är stängd.
 // Worker får token, profilnamn, ligor/lag och inställningarna för att veta vem som äger vilka spelare.
 
@@ -27,6 +28,11 @@ export function initNative({ store, esc }) {
   const read = () => {
     const p = { ...DEFAULT_PUSH, ...(store.get('rs.push', null) || {}) };
     p.quiet = { ...DEFAULT_PUSH.quiet, ...(p.quiet || {}) };
+    // På/av per telefon. Tidigare låg det i rs.push och kunde skrivas över av en annan enhets profil;
+    // har den här telefonen registrerat sig (rs.pushSent) var notiserna på.
+    let on = store.get('rs.pushOn', null);
+    if (on == null) { on = !!(store.get('rs.pushSent', null) || p.enabled); store.set('rs.pushOn', on); }
+    p.enabled = on;
     return p;
   };
   let prefs = read();
@@ -50,6 +56,7 @@ export function initNative({ store, esc }) {
   const paintBtn = () => btn.classList.toggle('on', !!(prefs.enabled && info?.notifications));
 
   function save() {
+    store.set('rs.pushOn', prefs.enabled);
     store.set('rs.push', prefs);
     call('setPrefs', { prefs }).catch(() => {});
     paintBtn();
@@ -99,6 +106,7 @@ export function initNative({ store, esc }) {
 
   async function disable() {
     prefs.enabled = false;
+    store.set('rs.pushOn', false);
     store.set('rs.push', prefs);
     call('setPrefs', { prefs: { ...prefs, mine: false, opp: false, goals: false, periods: false, finals: false } }).catch(() => {});
     call('subscribe', { topic: TOPIC, on: false }).catch(() => {});
