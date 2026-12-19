@@ -55,42 +55,44 @@ export function initSettings({ store, esc, profile, native }) {
     const pic = me?.avatar
       ? `<img src="${esc(me.avatar)}" alt="">`
       : `<span>${me ? esc(me.name.slice(0, 1).toUpperCase()) : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'}</span>`;
+    const sec = (icon, title, body) => `<section class="set-sec">
+        <h3><span class="set-ico" aria-hidden="true">${icon}</span>${title}</h3>
+        <div class="set-card">${body}</div>
+      </section>`;
+    const I = {
+      user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+      eye: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+      rink: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="5"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2"/></svg>',
+      bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+    };
     dlg.innerHTML = `<div class="set-head"><h2>Inställningar</h2><button class="iconbtn" data-set-close aria-label="Stäng">✕</button></div>
-      <section class="set-sec">
-        <h3>Profil</h3>
+      ${sec(I.user, 'Profil', `
         <div class="set-profile">
           <button class="set-avatar ${me ? '' : 'off'}" data-set-pic ${me ? '' : 'disabled'} title="${me ? 'Byt profilbild' : ''}" aria-label="Byt profilbild">${pic}${me ? '<i aria-hidden="true">✎</i>' : ''}</button>
           <div class="set-who">
             ${me ? `<b>${esc(me.name)}</b><small>Inställningar och ligor följer med mellan enheter</small>`
               : '<b>Inte inloggad</b><small>Logga in för att ta med inställningar, ligor och profilbild mellan enheter</small>'}
-            <div class="set-btns">
-              ${me ? `<button class="mu-btn ghost" data-set-pic ${busy ? 'disabled' : ''}>Byt bild</button>
-                ${me.avatar ? `<button class="mu-btn ghost" data-set-nopic ${busy ? 'disabled' : ''}>Ta bort bild</button>` : ''}
-                <button class="mu-btn ghost" data-set-logout>Logga ut</button>`
-                : '<button class="btn" data-set-login>Logga in eller skapa profil</button>'}
-            </div>
           </div>
         </div>
+        <div class="set-btns">
+          ${me ? `<button class="mu-btn ghost" data-set-pic ${busy ? 'disabled' : ''}>Byt bild</button>
+            ${me.avatar ? `<button class="mu-btn ghost" data-set-nopic ${busy ? 'disabled' : ''}>Ta bort bild</button>` : ''}
+            <button class="mu-btn ghost set-logout" data-set-logout>Logga ut</button>`
+            : '<button class="btn" data-set-login>Logga in eller skapa profil</button>'}
+        </div>
         ${msg ? `<p class="pf-msg">${esc(msg)}</p>` : ''}
-        <input type="file" accept="image/*" data-set-file hidden>
-      </section>
-      <section class="set-sec">
-        <h3>Utseende och ljud</h3>
-        <div class="set-row"><span class="set-txt"><b>Tema</b></span>
+        <input type="file" accept="image/*" data-set-file hidden>`)}
+      ${sec(I.eye, 'Utseende och ljud', `
+        <div class="set-row set-theme"><span class="set-txt"><b>Tema</b><small>Auto följer telefonens inställning</small></span>
           <div class="seg" role="radiogroup" aria-label="Tema">${THEMES.map(([v, l]) => `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'on' : ''}" data-set-theme="${v}">${l}</button>`).join('')}</div>
         </div>
-        ${sw('sound', 'Målhorn', 'Spela målhornet i appen när det blir mål', sound)}
-      </section>
-      <section class="set-sec">
-        <h3>Matcher</h3>
+        ${sw('sound', 'Målhorn', 'Spela målhornet i appen när det blir mål', sound)}`)}
+      ${sec(I.rink, 'Matcher', `
         ${sw('predToggle', 'Prognoser', 'Visa prognoser på matchkorten', toggle('predToggle')?.checked)}
-        ${sw('resultsToggle', 'Resultat', 'Visa slutresultatet på alla avslutade matcher (av = dolda tills du väljer att se dem)', toggle('resultsToggle')?.checked)}
-        ${sw('fantasyToggle', 'FH', 'Visa Fantasy-kolumnen med ligans matchups', toggle('fantasyToggle')?.checked)}
-      </section>
-      ${native ? `<section class="set-sec">
-        <h3>Notiser</h3>
-        <button class="set-row set-link" data-set-push><span class="set-txt"><b>Notiser</b><small>${native.enabled() ? 'På' : 'Av'} · kanaler, lag och tysta timmar</small></span><span aria-hidden="true">›</span></button>
-      </section>` : ''}`;
+        ${sw('resultsToggle', 'Resultat', 'Visa slutresultatet på avslutade matcher. Av: dolda tills du väljer att se dem', toggle('resultsToggle')?.checked)}
+        ${sw('fantasyToggle', 'FH', 'Visa Fantasy-kolumnen med ligans matchups', toggle('fantasyToggle')?.checked)}`)}
+      ${native ? sec(I.bell, 'Notiser', `
+        <button class="set-row set-link" data-set-push><span class="set-txt"><b>Notiser ${native.enabled() ? '<em class="set-on">På</em>' : '<em>Av</em>'}</b><small>Kanaler, bevakade lag och tysta timmar</small></span><span class="set-chev" aria-hidden="true">›</span></button>`) : ''}`;
   }
 
   async function pickedFile(file) {
