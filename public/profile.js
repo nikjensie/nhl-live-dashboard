@@ -14,6 +14,15 @@ export function initProfile({ store, esc }) {
   let busy = false;
   let lastName = '';
   let timer = null;
+  const listeners = new Set(); // inställningsmenyn ritar om när profilen ändras
+
+  function logout() {
+    me = null;
+    store.set('rs.profile', null);
+    store.set('rs.avatar', null);
+    renderBtn();
+    listeners.forEach((f) => f());
+  }
 
   const snapshot = () => Object.fromEntries(SYNC_KEYS.map((k) => [k, store.get(k, null)]).filter(([, v]) => v !== null));
 
@@ -41,10 +50,11 @@ export function initProfile({ store, esc }) {
   function renderBtn() {
     if (!btn) return;
     btn.classList.toggle('on', !!me);
-    btn.title = me ? `Inloggad som ${me.name}` : 'Logga in – ta med inställningar och ligor mellan enheter';
+    btn.title = me ? `Inställningar · inloggad som ${me.name}` : 'Inställningar';
     btn.setAttribute('aria-label', btn.title);
+    const av = me && store.get('rs.avatar', null);
     btn.innerHTML = me
-      ? `<span class="pf-initial">${esc(me.name.slice(0, 1).toUpperCase())}</span>`
+      ? (av ? `<img class="pf-avatar" src="${esc(av)}" alt="">` : `<span class="pf-initial">${esc(me.name.slice(0, 1).toUpperCase())}</span>`)
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
   }
 
@@ -80,10 +90,12 @@ export function initProfile({ store, esc }) {
       const j = await api({ action: create ? 'profile-create' : 'profile-login', name: v.name, pin: v.pin, settings: create ? snapshot() : undefined });
       me = { name: j.name, token: j.token };
       store.set('rs.profile', me);
+      if (!create) store.set('rs.avatar', j.avatar || null);
       renderBtn();
       if (!create && apply(j.settings)) { location.reload(); return; }
       if (!create && !Object.keys(j.settings || {}).length) await api({ action: 'profile-save', settings: snapshot() });
       msg = create ? 'Profilen är skapad.' : 'Inloggad.';
+      listeners.forEach((f) => f());
     } catch (e) {
       msg = e.message;
     } finally {
@@ -96,17 +108,17 @@ export function initProfile({ store, esc }) {
     if (!me) return;
     try {
       const j = await api({ action: 'profile-get' });
+      if ((j.avatar || null) !== store.get('rs.avatar', null)) { store.set('rs.avatar', j.avatar || null); renderBtn(); listeners.forEach((f) => f()); }
       if (apply(j.settings) && reloadOnChange) location.reload();
     } catch (e) {
-      if (e.status === 401) { me = null; store.set('rs.profile', null); renderBtn(); }
+      if (e.status === 401) logout();
     }
   }
 
-  btn?.addEventListener('click', () => { msg = ''; render(); dlg?.showModal(); dlg?.querySelector('input')?.focus(); });
   dlg?.addEventListener('click', (e) => {
     if (e.target === dlg || e.target.closest('[data-pf-close]')) { dlg.close(); return; }
     if (e.target.closest('[data-pf-mode]')) { mode = mode === 'create' ? 'login' : 'create'; msg = ''; render(); return; }
-    if (e.target.closest('[data-pf-logout]')) { me = null; store.set('rs.profile', null); renderBtn(); msg = ''; render(); return; }
+    if (e.target.closest('[data-pf-logout]')) { logout(); msg = ''; render(); return; }
     if (e.target.closest('[data-pf-sync]')) { busy = true; render(); pull(true).finally(() => { busy = false; msg = 'Inställningarna är hämtade.'; render(); }); }
   });
   dlg?.addEventListener('submit', (e) => {
@@ -121,6 +133,19 @@ export function initProfile({ store, esc }) {
   pull(true);
 
   return {
+    me: () => me && { name: me.name, avatar: store.get('rs.avatar', null) },
+    /** Öppna inloggningen (eller profilrutan om man redan är inloggad). */
+    open() { msg = ''; render(); dlg?.showModal(); dlg?.querySelector('input')?.focus(); },
+    logout,
+    onChange(f) { listeners.add(f); },
+    /** Spara en ny profilbild (data-URL) eller ta bort den (null). */
+    async setAvatar(dataUrl) {
+      if (!me) throw new Error('Logga in först');
+      const j = await api({ action: 'profile-avatar', avatar: dataUrl });
+      store.set('rs.avatar', j.avatar || null);
+      renderBtn();
+      listeners.forEach((f) => f());
+    },
     /** Anropas när en inställning ändras – sparas till profilen efter en kort stund. */
     changed(key) {
       if (!me || !SYNC_KEYS.includes(key)) return;

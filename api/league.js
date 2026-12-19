@@ -50,13 +50,24 @@ async function profile(req, res, body) {
       return sendJson(res, 403, { error: 'Fel PIN' }, noStore);
     }
     if (p.fails || p.lockedUntil) { p.fails = 0; delete p.lockedUntil; await writeJson(ppath(s), p); }
-    return sendJson(res, 200, { token: signToken({ p: s }), name: p.name, settings: p.settings || {} }, noStore);
+    return sendJson(res, 200, { token: signToken({ p: s }), name: p.name, settings: p.settings || {}, avatar: p.avatar || null }, noStore);
   }
   // Resten kräver profiltoken
   const tok = verifyToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
   const p = tok?.p ? await readJson(ppath(tok.p)) : null;
   if (!p) return sendJson(res, 401, { error: 'Inte inloggad' }, noStore);
-  if (action === 'profile-get') return sendJson(res, 200, { name: p.name, settings: p.settings || {}, updatedAt: p.updatedAt }, noStore);
+  if (action === 'profile-get') return sendJson(res, 200, { name: p.name, settings: p.settings || {}, avatar: p.avatar || null, updatedAt: p.updatedAt }, noStore);
+  if (action === 'profile-avatar') {
+    // Profilbild: en liten JPEG (appen skalar ned till 160×160) som data-URL, eller null för att ta bort
+    const a = body.avatar;
+    if (a !== null && !(typeof a === 'string' && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(a) && a.length <= 60_000)) {
+      return sendJson(res, 400, { error: 'Bilden kunde inte sparas (för stor eller fel format)' }, noStore);
+    }
+    if (a) p.avatar = a; else delete p.avatar;
+    p.updatedAt = new Date().toISOString();
+    await writeJson(ppath(p.slug), p);
+    return sendJson(res, 200, { ok: true, avatar: p.avatar || null }, noStore);
+  }
   if (action === 'profile-save') {
     p.settings = { ...(p.settings || {}), ...cleanSettings(body.settings) };
     p.updatedAt = new Date().toISOString();

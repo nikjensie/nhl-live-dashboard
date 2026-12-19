@@ -214,6 +214,9 @@ export function initNative({ store, esc }) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
   return {
+    /** Öppna notisinställningarna (från inställningsmenyn). */
+    open: () => btn.click(),
+    enabled: () => !!(prefs.enabled && info?.notifications),
     /** Anropas när en inställning ändras i appen (rs.yleagues, rs.push från profilen …). */
     changed(key) {
       if (key === 'rs.yleagues') setTimeout(() => sync(), 500);
