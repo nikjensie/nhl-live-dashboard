@@ -930,7 +930,7 @@ body.no-matchup .viewnav [data-view="matchup"], body.no-matchup .tabbar [data-ta
 .yl-pn span { font-size: 11px; color: var(--dim); }
 .yl-sts { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; max-width: 60%; }
 .yl-lst { display: flex; align-items: center; gap: 5px; }
-.yl-lst .yl-st { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.yl-st { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .yl-st small { font-weight: 500; color: var(--dim); }
 .yl-st.own { color: var(--text); }
 .yl-st.own.me { color: var(--me); }
