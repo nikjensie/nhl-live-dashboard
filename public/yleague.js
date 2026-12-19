@@ -122,6 +122,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (mode === 'mu') render();
   }
   const fmt1 = (n) => n.toFixed(1);
+  const signed = (n) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(1);
   function dayStatus(d) {
     const parts = [];
     if (d.live) parts.push(`<i class="dot"></i>${d.live} live`);
@@ -229,8 +230,8 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const res = has ? (t.points > other.points ? ' win' : ' lose') : '';
     return `<div class="yl-team ${side}${res}">
       <div class="yl-name"><b>${esc(t.name)}</b><span>${esc(t.record)}${t.rank ? ` · ${esc(t.rank)}` : ''}${season(t, mu.week)}</span></div>
-      ${day ? `<div class="yl-day" title="Dagens poäng för startuppställningen, uträknat ur NHL:s matchstatistik"><small>I dag</small><b>+${fmt1(day.total)}</b><span>${dayStatus(day)}</span></div>` : ''}
-      <div class="yl-pts"><b>${t.points != null && t.points === top ? '<span class="yl-star" title="Veckans högsta poäng i ligan">⭐</span>' : ''}${pts(t.points)}</b><span title="Yahoos prognos">${pts(t.proj)}</span></div>
+      ${day ? `<div class="yl-day" title="Dagens poäng för startuppställningen, uträknat ur NHL:s matchstatistik"><small>I dag</small><b>${signed(day.total)}</b><span>${dayStatus(day)}</span></div>` : ''}
+      <div class="yl-pts"><b><span class="yl-slot">${t.points != null && t.points === top ? '<span class="yl-star" title="Veckans högsta poäng i ligan">⭐</span>' : ''}</span>${pts(t.points)}</b><span title="Yahoos prognos">${pts(t.proj)}</span></div>
     </div>`;
   }
 
