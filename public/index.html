@@ -17,6 +17,10 @@
       try { pref = JSON.parse(localStorage.getItem('rs.theme')) || 'auto'; } catch (e) {}
       var light = pref === 'light' || (pref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
       document.documentElement.dataset.theme = light ? 'light' : 'dark';
+      // Storlek: Kompakt / Medium / Stort
+      var size = 'medium';
+      try { size = JSON.parse(localStorage.getItem('rs.size')) || 'medium'; } catch (e) {}
+      document.documentElement.dataset.size = size;
     })();
   </script>
 </head>

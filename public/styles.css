@@ -1053,3 +1053,115 @@ body.native .pushbtn { display: inline-grid; }
 .set-btns { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0 16px; border-top: 1px solid var(--line); }
 .set-btns .set-logout { margin-left: auto; }
 .set-card .pf-msg { margin: 0 0 14px; font-size: 13px; }
+
+/* ---------- Storlek: Kompakt / Medium / Stort (html[data-size], Medium = grundutseendet) ---------- */
+/* Kompakt: mer överblick – alla matchkort i tät form, mindre siffror och luft */
+:root[data-size="compact"] body { font-size: 13px; }
+:root[data-size="compact"] .topbar { padding-block: 7px; padding-top: max(7px, env(safe-area-inset-top)); }
+:root[data-size="compact"] .brand { font-size: 19px; }
+:root[data-size="compact"] .layout { gap: 14px; padding: 14px; grid-template-columns: minmax(0, 1fr) 330px 310px; }
+:root[data-size="compact"] .panel-head { margin-bottom: 8px; }
+:root[data-size="compact"] .panel-head h2 { font-size: 17px; }
+:root[data-size="compact"] .games { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+:root[data-size="compact"] .group-title { font-size: 12px; margin: 4px 0 -2px; }
+:root[data-size="compact"] .game:not(.goal-flash) .g-top { padding: 7px 11px 0; font-size: 11px; }
+:root[data-size="compact"] .g-period .per { font-size: 13px; }
+:root[data-size="compact"] .g-period .clock { font-size: 20px; }
+:root[data-size="compact"] .game:not(.goal-flash) .g-teams { padding: 2px 11px 6px; }
+:root[data-size="compact"] .game:not(.goal-flash) .trow { grid-template-columns: 24px 1fr auto auto; gap: 8px; padding: 2px 0; }
+:root[data-size="compact"] .game:not(.goal-flash) .trow img { width: 24px; height: 24px; }
+:root[data-size="compact"] .game:not(.goal-flash) .tname .abbr { font-size: 17px; }
+:root[data-size="compact"] .tname .full { display: none; }
+:root[data-size="compact"] .tscore { font-size: 27px; min-width: 22px; }
+:root[data-size="compact"] .tsog { font-size: 10px; margin-top: -1px; }
+:root[data-size="compact"] .tsit { font-size: 10px; padding: 3px 5px; }
+:root[data-size="compact"] .g-sit { padding: 6px 11px; font-size: 12px; }
+:root[data-size="compact"] .g-sit .str { font-size: 14px; }
+:root[data-size="compact"] .g-sit .ptime { font-size: 15px; }
+:root[data-size="compact"] .g-last { padding: 6px 11px 7px; font-size: 11px; }
+:root[data-size="compact"] .game:not(.goal-flash) .g-pre { padding: 1px 11px 7px; font-size: 11px; }
+:root[data-size="compact"] .g-pre b { font-size: 17px; }
+:root[data-size="compact"] .goals { gap: 6px; }
+:root[data-size="compact"] .goal { grid-template-columns: 34px 1fr; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; }
+:root[data-size="compact"] .goal .gimg, :root[data-size="compact"] .goal .gimg .mug { width: 34px; height: 34px; }
+:root[data-size="compact"] .goal .gimg .tlogo { width: 18px; height: 18px; right: -5px; }
+:root[data-size="compact"] .goal .meta { font-size: 10.5px; }
+:root[data-size="compact"] .goal .scorer { font-size: 13.5px; }
+:root[data-size="compact"] .goal .scorer .tot { font-size: 12px; }
+:root[data-size="compact"] .goal .assists, :root[data-size="compact"] .goal .scoreline, :root[data-size="compact"] .goal .pm { font-size: 11.5px; }
+:root[data-size="compact"] .goal .scoreline .sc { font-size: 14px; }
+:root[data-size="compact"] .fantasy { gap: 8px; }
+:root[data-size="compact"] .yl-team { padding: 5px 0; }
+:root[data-size="compact"] .yl-name b { font-size: 12.5px; }
+:root[data-size="compact"] .yl-pts b { font-size: 17px; }
+:root[data-size="compact"] { --tabbar-h: 56px; }
+:root[data-size="compact"] .tabbar svg { width: 20px; height: 20px; }
+:root[data-size="compact"] .tabbar button { font-size: 10px; gap: 2px; }
+
+/* Stort: lättläst på håll – större text, logotyper och resultat, mer luft */
+:root[data-size="large"] body { font-size: 16px; }
+:root[data-size="large"] .brand { font-size: 25px; }
+:root[data-size="large"] .layout { gap: 24px; grid-template-columns: minmax(0, 1fr) 400px 380px; }
+:root[data-size="large"] .panel-head { margin-bottom: 14px; }
+:root[data-size="large"] .panel-head h2 { font-size: 23px; }
+:root[data-size="large"] .games { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+:root[data-size="large"] .group-title { font-size: 15px; }
+:root[data-size="large"] .g-top { padding: 13px 18px 6px; font-size: 13.5px; }
+:root[data-size="large"] .g-state, :root[data-size="large"] .g-nhl { font-size: 12.5px; }
+:root[data-size="large"] .g-period .per { font-size: 18px; }
+:root[data-size="large"] .g-period .clock { font-size: 32px; }
+:root[data-size="large"] .g-period .intermission { font-size: 18px; }
+:root[data-size="large"] .g-teams { padding: 6px 18px 13px; }
+:root[data-size="large"] .trow { grid-template-columns: 46px 1fr auto auto; gap: 12px; padding: 6px 0; }
+:root[data-size="large"] .trow img { width: 46px; height: 46px; }
+:root[data-size="large"] .tname .abbr { font-size: 28px; }
+:root[data-size="large"] .tname .full { font-size: 13px; }
+:root[data-size="large"] .tscore { font-size: 48px; min-width: 34px; }
+:root[data-size="large"] .tsog { font-size: 13px; }
+:root[data-size="large"] .tsit { font-size: 12.5px; padding: 5px 8px; }
+:root[data-size="large"] .g-sit { padding: 12px 18px; font-size: 15px; }
+:root[data-size="large"] .g-sit .str { font-size: 19px; }
+:root[data-size="large"] .g-sit .ptime { font-size: 22px; }
+:root[data-size="large"] .g-last { padding: 11px 18px 13px; font-size: 14px; }
+:root[data-size="large"] .g-pre { padding: 8px 18px 14px; font-size: 14px; }
+:root[data-size="large"] .g-pre b { font-size: 24px; }
+/* Ej startade matcher hålls korta även i Stort, men i större skala */
+:root[data-size="large"] .game.pre:not(.goal-flash) .g-top,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .g-top { padding: 11px 16px 0; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .g-teams,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .g-teams { padding: 4px 16px 8px; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .trow,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .trow { grid-template-columns: 34px 1fr auto auto; gap: 10px; padding: 3px 0; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .trow img,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .trow img { width: 34px; height: 34px; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .tname .abbr,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .tname .abbr { font-size: 23px; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .tname .full,
+:root[data-size="large"] .game.res-hidden:not(.goal-flash) .tname .full { font-size: 12px; }
+:root[data-size="large"] .game.pre:not(.goal-flash) .g-pre { padding: 3px 16px 11px; }
+:root[data-size="large"] .goals { gap: 10px; }
+:root[data-size="large"] .goal { grid-template-columns: 54px 1fr; gap: 5px 14px; padding: 14px 15px; border-radius: 14px; }
+:root[data-size="large"] .goal .gimg, :root[data-size="large"] .goal .gimg .mug { width: 54px; height: 54px; }
+:root[data-size="large"] .goal .gimg .tlogo { width: 26px; height: 26px; }
+:root[data-size="large"] .goal .meta { font-size: 13px; }
+:root[data-size="large"] .goal .scorer { font-size: 18px; }
+:root[data-size="large"] .goal .scorer .tot { font-size: 15px; }
+:root[data-size="large"] .goal .assists { font-size: 15px; }
+:root[data-size="large"] .goal .scoreline, :root[data-size="large"] .goal .pm { font-size: 14px; }
+:root[data-size="large"] .goal .scoreline .sc { font-size: 18px; }
+:root[data-size="large"] .ft i { font-size: 10px; }
+:root[data-size="large"] .fantasy { gap: 12px; }
+:root[data-size="large"] .yl-team { padding: 9px 0; }
+:root[data-size="large"] .yl-name b { font-size: 16px; }
+:root[data-size="large"] .yl-name span, :root[data-size="large"] .yl-pts span { font-size: 13px; }
+:root[data-size="large"] .yl-pts b { font-size: 23px; }
+:root[data-size="large"] { --tabbar-h: 72px; }
+:root[data-size="large"] .tabbar svg { width: 26px; height: 26px; }
+:root[data-size="large"] .tabbar button { font-size: 12.5px; }
+
+/* Storleksväljaren i inställningarna: förhandsvisning av textstorleken i knapparna */
+.set-size .seg button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 8px; }
+.set-size .seg button i { display: flex; align-items: flex-end; height: 20px; font: 700 13px/1 var(--num); font-style: normal; letter-spacing: .02em; }
+.set-size .seg button[data-set-size="medium"] i { font-size: 17px; }
+.set-size .seg button[data-set-size="large"] i { font-size: 22px; }
+.set-size .seg button span { font-size: 12px; }

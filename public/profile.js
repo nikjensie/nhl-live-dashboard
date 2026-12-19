@@ -1,7 +1,7 @@
 // Enkel profil (namn + PIN) som tar med inställningar, ligor och valt lag mellan enheter.
 // Inställningarna sparas på servern (/api/league, action profile-*) och i webbläsaren som vanligt.
 
-export const SYNC_KEYS = ['rs.yleagues', 'rs.showFantasy', 'rs.preds', 'rs.results', 'rs.theme', 'rs.sound',
+export const SYNC_KEYS = ['rs.yleagues', 'rs.showFantasy', 'rs.preds', 'rs.results', 'rs.theme', 'rs.size', 'rs.sound',
   'rs.weekSort', 'rs.onlyMine', 'rs.goalOrderAsc', 'rs.ylMode', 'rs.ylTop', 'rs.push'];
 
 export function initProfile({ store, esc }) {

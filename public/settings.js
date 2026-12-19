@@ -3,6 +3,9 @@
 // synkas till profilen precis som förut.
 
 const THEMES = [['auto', 'Auto'], ['dark', 'Mörkt'], ['light', 'Ljust']];
+const SIZES = [['compact', 'Kompakt'], ['medium', 'Medium'], ['large', 'Stort']];
+/** Storleken sätts som html[data-size]; index.html sätter den redan innan sidan ritas. */
+const applySize = (v) => { document.documentElement.dataset.size = SIZES.some(([k]) => k === v) ? v : 'medium'; };
 const AVATAR_PX = 160;
 
 /** Skala ned och beskär en vald bild till en kvadratisk JPEG (data-URL), som tar lite plats i profilen. */
@@ -52,6 +55,7 @@ export function initSettings({ store, esc, profile, native }) {
     const me = profile.me();
     const theme = store.get('rs.theme', 'auto');
     const sound = store.get('rs.sound', false);
+    const size = store.get('rs.size', 'medium');
     const pic = me?.avatar
       ? `<img src="${esc(me.avatar)}" alt="">`
       : `<span>${me ? esc(me.name.slice(0, 1).toUpperCase()) : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'}</span>`;
@@ -85,6 +89,9 @@ export function initSettings({ store, esc, profile, native }) {
       ${sec(I.eye, 'Utseende och ljud', `
         <div class="set-row set-theme"><span class="set-txt"><b>Tema</b><small>Auto följer telefonens inställning</small></span>
           <div class="seg" role="radiogroup" aria-label="Tema">${THEMES.map(([v, l]) => `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'on' : ''}" data-set-theme="${v}">${l}</button>`).join('')}</div>
+        </div>
+        <div class="set-row set-theme set-size"><span class="set-txt"><b>Storlek</b><small>Text, matchkort och avstånd i hela appen</small></span>
+          <div class="seg" role="radiogroup" aria-label="Storlek">${SIZES.map(([v, l]) => `<button role="radio" aria-checked="${size === v}" class="${size === v ? 'on' : ''}" data-set-size="${v}"><i aria-hidden="true">Aa</i><span>${l}</span></button>`).join('')}</div>
         </div>
         ${sw('sound', 'Målhorn', 'Spela målhornet i appen när det blir mål', sound)}`)}
       ${sec(I.rink, 'Matcher', `
@@ -125,6 +132,8 @@ export function initSettings({ store, esc, profile, native }) {
     if (t.closest('[data-set-logout]')) { profile.logout(); msg = ''; render(); return; }
     if (t.closest('[data-set-login]')) { dlg.close(); profile.open(); return; }
     if (t.closest('[data-set-push]')) { dlg.close(); native?.open(); return; }
+    const sz = t.closest('[data-set-size]');
+    if (sz) { applySize(sz.dataset.setSize); store.set('rs.size', sz.dataset.setSize); render(); return; }
     const th = t.closest("[data-set-theme]");
     if (th) {
       // Temaknappen växlar auto → ljust → mörkt; tryck tills rätt läge är valt
