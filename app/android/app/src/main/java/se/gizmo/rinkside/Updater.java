@@ -42,11 +42,50 @@ public final class Updater {
 
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("updater", Context.MODE_PRIVATE); }
 
-    /** Vid start: sök (högst var 3:e timme) och fråga om en nyare version finns. */
+    /**
+     * Vid start (högst var 3:e timme): finns en nyare version laddas den ned i bakgrunden.
+     * Har Rinkside själv installerat versionen som körs installeras uppdateringen tyst när appen
+     * lämnas (Android 12+). Annars (första gången, t.ex. efter installation via adb) frågar appen.
+     */
     public static void checkOnStart(Activity a) {
         long last = sp(a).getLong("lastCheck", 0);
         if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return;
-        new Handler(Looper.getMainLooper()).postDelayed(() -> promptIfNewer(a, false), 4000);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (silentPossible(a)) autoDownload(a); else promptIfNewer(a, false);
+        }, 4000);
+    }
+
+    /** Kan Android installera utan bekräftelse? Kräver Android 12+ och att vi installerade appen. */
+    static boolean silentPossible(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        if (!c.getPackageManager().canRequestPackageInstalls()) return false;
+        try {
+            String by = c.getPackageManager().getInstallSourceInfo(c.getPackageName()).getInstallingPackageName();
+            return c.getPackageName().equals(by);
+        } catch (Exception e) { return false; }
+    }
+
+    private static volatile File pending;
+
+    static void autoDownload(Activity a) {
+        new Thread(() -> {
+            try {
+                Release r = checkNewer();
+                sp(a).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+                if (r == null) return;
+                pending = fetch(a, r);
+            } catch (Exception ignored) {
+                // Nästa start försöker igen
+            }
+        }).start();
+    }
+
+    /** Anropas när appen lämnas: installera en nedladdad uppdatering (tyst). */
+    public static void installPending(Context c) {
+        File f = pending;
+        if (f == null || !f.exists()) return;
+        pending = null;
+        new Thread(() -> { try { install(c, f); } catch (Exception ignored) {} }).start();
     }
 
     /** Sök efter ny version och fråga användaren. manual = visa även "senaste versionen" och fel. */
@@ -116,25 +155,29 @@ public final class Updater {
         Toast.makeText(a, "Laddar ned " + r.name + " …", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
-                File dir = new File(a.getCacheDir(), "updates");
-                dir.mkdirs();
-                File[] old = dir.listFiles();
-                if (old != null) for (File f : old) f.delete();
-                File file = new File(dir, "rinkside-" + r.versionCode + ".apk");
-                HttpURLConnection con = (HttpURLConnection) new URL(r.url).openConnection();
-                con.setInstanceFollowRedirects(true);
-                con.setRequestProperty("User-Agent", "Rinkside-updater");
-                if (con.getResponseCode() != 200) throw new Exception("Nedladdningen misslyckades (" + con.getResponseCode() + ")");
-                try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(file)) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                }
-                install(a, file);
+                install(a, fetch(a, r));
             } catch (Exception e) {
                 a.runOnUiThread(() -> Toast.makeText(a, "Uppdateringen misslyckades: " + e.getMessage(), Toast.LENGTH_LONG).show());
             }
         }).start();
+    }
+
+    static File fetch(Context c, Release r) throws Exception {
+        File dir = new File(c.getCacheDir(), "updates");
+        dir.mkdirs();
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        File file = new File(dir, "rinkside-" + r.versionCode + ".apk");
+        HttpURLConnection con = (HttpURLConnection) new URL(r.url).openConnection();
+        con.setInstanceFollowRedirects(true);
+        con.setRequestProperty("User-Agent", "Rinkside-updater");
+        if (con.getResponseCode() != 200) throw new Exception("Nedladdningen misslyckades (" + con.getResponseCode() + ")");
+        try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(file)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        return file;
     }
 
     /** Installerar via PackageInstaller-session; Androids bekräftelseruta öppnas av InstallReceiver. */

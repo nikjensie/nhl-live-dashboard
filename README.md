@@ -94,7 +94,7 @@ NHL anger en `situationCode` med fyra siffror: bortamålvakt, bortautespelare, h
 - **Notiskanaler** (`Channels.java`): *Mina spelare* (hög prioritet, målhorn, stark vibration, orange), *Motståndarens spelare* (eget ljud, ljusblå) och *Övriga mål och resultat* (utan ljud). Ljuden renderas med `node scripts/make-sounds.mjs` (samma recept som målhornet i webben).
 - **Inställningar** (klockan): på/av för mina spelare, motståndaren, övriga mål, periodslut och slutresultat; alla matcher eller valda lag och dagens matcher; tysta timmar (med "släpp igenom mina spelare"). De sparas i `rs.push` (följer med profilen) och i telefonen, där `PushService.java` avgör vad som visas – även när appen är stängd. Samma mål som kommer både allmänt och personligt visas en gång (den personliga ersätter den allmänna).
 - **Fold-skärmen:** smal yttre skärm har flikarna som på mobilen; uppfälld (600–900 px) visar matcher och mål i två kolumner.
-- **Uppdateringar:** som i Gizmo/Streamr frågar appen GitHub om senaste release (`app-b<versionCode>`, högst var 3:e timme och under klockan → *Sök efter uppdatering*), laddar ned APK:n och installerar via Androids PackageInstaller. versionCode = antal commits.
+- **Automatiska uppdateringar:** som i Gizmo/Streamr frågar appen GitHub om senaste release (`app-b<versionCode>`, högst var 3:e timme). Har Rinkside själv installerat versionen som körs (Android 12+) laddas den nya ned i bakgrunden och installeras tyst när appen lämnas. Första gången (t.ex. efter installation via adb) frågar appen i stället och Android vill att *Installera okända appar* tillåts för Rinkside. Under klockan → *Sök efter uppdatering* söker direkt. versionCode = antal commits.
 
 ```bash
 cd app && npm install

@@ -20,6 +20,13 @@ public class MainActivity extends BridgeActivity {
         Updater.checkOnStart(this);
     }
 
+    @Override
+    public void onStop() {
+        super.onStop();
+        // En nedladdad uppdatering installeras när appen lämnas, så att den inte avbryter
+        Updater.installPending(this);
+    }
+
     /** Sidan ritas mellan statusfältet och navigeringsfältet (och ovanför tangentbordet). */
     private void fitSystemBars() {
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0b0f14"));
