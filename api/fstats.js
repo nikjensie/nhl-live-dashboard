@@ -23,8 +23,16 @@ export default async function handler(req, res) {
     const live = ok.some((g) => g.state === 'live') || ok.length < games.length;
     const pending = (sc.games || []).some((g) => stateOf(g.gameState, g.period) !== 'final');
     const done = date < etDate() && !live && !pending;
+    // Varje lags matchstatus i dag (pre/live/final) – för "kvar att spela" i Fantasy-kolumnen
+    const teams = {};
+    for (const g of sc.games || []) {
+      const st = stateOf(g.gameState, g.period);
+      if (g.awayTeam?.abbrev) teams[g.awayTeam.abbrev] = st;
+      if (g.homeTeam?.abbrev) teams[g.homeTeam.abbrev] = st;
+    }
     sendJson(res, 200, {
       date,
+      teams,
       games: ok.map((g) => ({ id: g.id, state: g.state })),
       players: ok.flatMap((g) => g.players.map((p) => ({ ...p, gameId: g.id, live: g.state === 'live' }))),
     }, {
