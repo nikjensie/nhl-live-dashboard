@@ -6,6 +6,7 @@ import * as radio from './radio.js';
 import { initMatchup } from './matchup.js';
 import { initYLeague } from './yleague.js';
 import { initProfile } from './profile.js';
+import { initNative } from './native.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1310,7 +1311,9 @@ matchup = initMatchup({
 rebuildMarks();
 // Profil (namn + PIN): synkar inställningar, ligor och valt lag mellan enheter
 const profile = initProfile({ store, esc });
-{ const set = store.set; store.set = (k, v) => { set(k, v); profile.changed(k); }; }
+// Android-appen: notisinställningar och registrering hos notisservern (gör inget i webbläsaren)
+const native = initNative({ store, esc });
+{ const set = store.set; store.set = (k, v) => { set(k, v); profile.changed(k); native?.changed(k); }; }
 matchup.init();
 // Fantasy-kolumnen från Yahoos publika ligasida (demo och ?fantasy använder den gamla)
 const yl = !FANTASY && !DEMO ? initYLeague({

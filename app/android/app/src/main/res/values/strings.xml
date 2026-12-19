@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rinkside</string>
+    <string name="title_activity_main">Rinkside</string>
+    <string name="package_name">se.gizmo.rinkside</string>
+    <string name="custom_url_scheme">se.gizmo.rinkside</string>
+</resources>

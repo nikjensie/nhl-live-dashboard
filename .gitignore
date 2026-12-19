@@ -4,3 +4,7 @@ node_modules/
 .vercel/
 .DS_Store
 public/_test/
+# Android-appen
+app/node_modules/
+app/android/keystore.properties
+app/android/*.jks

@@ -976,3 +976,41 @@ body.no-matchup .viewnav [data-view="matchup"], body.no-matchup .tabbar [data-ta
 .yl-fp { font: 700 13.5px/1 var(--num); text-align: right; font-variant-numeric: tabular-nums; }
 .yl-toplist .yl-st { max-width: 120px; }
 .yl-fp.live { color: var(--live, #ef4444); }
+
+/* ---------- Android-appen ---------- */
+.pushbtn { display: none; place-items: center; }
+body.native .pushbtn { display: inline-grid; }
+.pushbtn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.pushbtn.on { color: var(--goal); }
+.pushdlg { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.push-sec { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+.push-sec h3 { margin: 0 0 8px; font: 700 13px/1 var(--num); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.push-sec h4 { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.push-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.push-row .switch { margin: 0 auto 0 0; flex: 1; }
+.push-sw .lbl { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.push-sw .lbl small { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.push-warn { font-style: normal; font-size: 11px; color: var(--sh); white-space: nowrap; }
+.push-note { font-size: 12px !important; color: var(--muted); margin: 6px 0 8px !important; }
+.push-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { font: 600 13px/1 var(--num); letter-spacing: .04em; color: var(--muted); background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 10px; }
+.chip-btn small { font: 500 11px var(--sans); color: var(--dim); }
+.chip-btn.on { color: #111; background: var(--goal); border-color: var(--goal); }
+.chip-btn.on small { color: #3a2a00; }
+.push-times { gap: 16px; }
+.push-times label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.push-times input { font: 16px var(--sans); color: var(--text); background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 8px; }
+.push-ver { margin: 10px 0 0 !important; font-size: 11px !important; color: var(--dim) !important; text-align: right; }
+
+/* Uppfälld Fold-skärm (ca 600–900 px bred): matcher och mål sida vid sida i stället för flikar.
+   Yttre skärmen och vanliga telefoner (smalare) behåller flikarna. */
+@media (min-width: 600px) and (max-width: 900px) {
+  body.native .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  body.native .side { display: block; position: sticky; top: calc(64px + env(safe-area-inset-top)); max-height: calc(100dvh - 64px - var(--tabbar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); overflow: hidden; }
+  body.native .side .panel { max-height: inherit; overflow-y: auto; }
+  body.native[data-tab="games"] .panel-games, body.native[data-tab="goals"] .panel-games, body.native[data-tab="fantasy"] .panel-games { display: block; }
+  body.native[data-tab="games"] .panel-goals, body.native[data-tab="goals"] .panel-goals { display: flex; }
+  body.native .tabbar [data-tab="goals"] { display: none; }
+  body.native .games { grid-template-columns: 1fr; }
+  body.native .legend { display: none; }
+}

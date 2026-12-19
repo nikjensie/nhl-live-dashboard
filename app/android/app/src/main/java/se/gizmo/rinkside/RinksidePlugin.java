@@ -1,0 +1,164 @@
+package se.gizmo.rinkside;
+
+import android.Manifest;
+import android.content.Intent;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.messaging.FirebaseMessaging;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONObject;
+
+/**
+ * Bryggan mellan webbsidan och telefonen: notisbehörighet, FCM-token och ämnen, notisinställningar,
+ * registrering hos Worker, testnotiser och appuppdateringar. Nås från sidan som
+ * window.Capacitor.Plugins.Rinkside (se public/native.js).
+ */
+@CapacitorPlugin(name = "Rinkside", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
+public class RinksidePlugin extends Plugin {
+
+    @PluginMethod
+    public void info(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("versionCode", BuildConfig.VERSION_CODE);
+        r.put("versionName", BuildConfig.VERSION_NAME);
+        r.put("notifications", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        r.put("blockedMine", Channels.blocked(getContext(), Channels.MINE));
+        r.put("blockedOpp", Channels.blocked(getContext(), Channels.OPP));
+        r.put("blockedGeneral", Channels.blocked(getContext(), Channels.GENERAL));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject r = new JSObject();
+            r.put("granted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+            call.resolve(r);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notifPermCallback");
+    }
+
+    @PermissionCallback
+    private void notifPermCallback(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void token(PluginCall call) {
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
+            if (!t.isSuccessful() || t.getResult() == null) { call.reject("Kunde inte hämta FCM-token"); return; }
+            JSObject r = new JSObject();
+            r.put("token", t.getResult());
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void subscribe(PluginCall call) {
+        String topic = call.getString("topic");
+        if (topic == null) { call.reject("topic saknas"); return; }
+        boolean on = call.getBoolean("on", true);
+        (on ? FirebaseMessaging.getInstance().subscribeToTopic(topic) : FirebaseMessaging.getInstance().unsubscribeFromTopic(topic))
+            .addOnCompleteListener(t -> { if (t.isSuccessful()) call.resolve(); else call.reject("Ämnet kunde inte ändras"); });
+    }
+
+    @PluginMethod
+    public void getPrefs(PluginCall call) {
+        try { call.resolve(new JSObject(Prefs.get(getContext()).toString())); } catch (Exception e) { call.resolve(new JSObject()); }
+    }
+
+    @PluginMethod
+    public void setPrefs(PluginCall call) {
+        JSObject p = call.getObject("prefs", new JSObject());
+        Prefs.set(getContext(), p);
+        call.resolve();
+    }
+
+    /** POST {url}/register med payload, och minns den så att PushService kan skicka om vid ny token. */
+    @PluginMethod
+    public void register(PluginCall call) {
+        String url = call.getString("url");
+        JSObject payload = call.getObject("payload");
+        if (url == null || payload == null) { call.reject("url och payload krävs"); return; }
+        Prefs.setWorkerUrl(getContext(), url);
+        Prefs.setRegistration(getContext(), payload.toString());
+        new Thread(() -> {
+            try {
+                int code = PushService.post(url + "/register", payload.toString());
+                JSObject r = new JSObject();
+                r.put("status", code);
+                if (code >= 200 && code < 300) call.resolve(r); else call.reject("Worker svarade " + code);
+            } catch (Exception e) {
+                call.reject("Kunde inte nå notisservern: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    /** Visa en testnotis i en kanal (mine|opp|goal), utan att gå via servern. */
+    @PluginMethod
+    public void test(PluginCall call) {
+        String kind = call.getString("kind", "mine");
+        Map<String, String> d = new HashMap<>();
+        d.put("kind", kind);
+        d.put("tag", "test-" + kind + "-" + System.currentTimeMillis());
+        d.put("game", "test");
+        d.put("teams", "");
+        switch (kind) {
+            case "mine": d.put("title", "🚨 Din spelare gjorde mål!"); d.put("body", "Testnotis: så här låter och ser det ut när din spelare är inblandad."); break;
+            case "opp": d.put("title", "Motståndarens spelare gjorde mål"); d.put("body", "Testnotis: kanalen för motståndarens spelare."); break;
+            default: d.put("title", "Mål: TOR 2–1 BOS"); d.put("body", "Testnotis: övriga mål och resultat, utan ljud.");
+        }
+        // Testet ska synas även under tysta timmar och med kanalen avstängd i appen
+        JSONObject saved = Prefs.get(getContext());
+        Prefs.set(getContext(), new JSONObject());
+        PushService.show(getContext(), d);
+        Prefs.set(getContext(), saved);
+        call.resolve();
+    }
+
+    /** Öppna Androids inställningar för en kanal (eller för appens notiser). */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        String ch = call.getString("channel");
+        Intent i = ch != null
+            ? new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, ch)
+            : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void checkUpdate(PluginCall call) {
+        new Thread(() -> {
+            try {
+                Updater.Release r = Updater.checkNewer();
+                JSObject o = new JSObject();
+                o.put("available", r != null);
+                if (r != null) { o.put("versionCode", r.versionCode); o.put("name", r.name); o.put("notes", r.notes); }
+                call.resolve(o);
+            } catch (Exception e) {
+                call.reject("Kunde inte söka efter uppdatering: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        getActivity().runOnUiThread(() -> Updater.promptIfNewer(getActivity(), true));
+        call.resolve();
+    }
+}

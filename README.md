@@ -86,6 +86,42 @@ dev-server.js          Lokal server som kör api/ som Vercel gör
 
 NHL anger en `situationCode` med fyra siffror: bortamålvakt, bortautespelare, hemmautespelare, hemmamålvakt. `1451` betyder alltså att bortalaget har fyra utespelare mot hemmalagets fem, dvs. hemmalaget spelar powerplay. När en målvakt är uttagen (`0`) räknas den extra utespelaren inte som numerärt överläge, så `0651` visas som *Tom bur* och inte som powerplay.
 
+## Android-appen
+
+`app/` är ett Capacitor-skal (paket `se.gizmo.rinkside`) med riktiga push-notiser.
+
+- **Webbdelen laddas från Vercel** (`https://nhl-live-dashboard.vercel.app/?app=android`), så ändringar i `public/` når appen direkt utan ny APK. Utan nät visas `app/www/offline.html`. I appen får `<body>` klassen `native` och `public/native.js` lägger till klockan i toppen (notisinställningar). I en vanlig webbläsare gör filen ingenting.
+- **Notiskanaler** (`Channels.java`): *Mina spelare* (hög prioritet, målhorn, stark vibration, orange), *Motståndarens spelare* (eget ljud, ljusblå) och *Övriga mål och resultat* (utan ljud). Ljuden renderas med `node scripts/make-sounds.mjs` (samma recept som målhornet i webben).
+- **Inställningar** (klockan): på/av för mina spelare, motståndaren, övriga mål, periodslut och slutresultat; alla matcher eller valda lag och dagens matcher; tysta timmar (med "släpp igenom mina spelare"). De sparas i `rs.push` (följer med profilen) och i telefonen, där `PushService.java` avgör vad som visas – även när appen är stängd. Samma mål som kommer både allmänt och personligt visas en gång (den personliga ersätter den allmänna).
+- **Fold-skärmen:** smal yttre skärm har flikarna som på mobilen; uppfälld (600–900 px) visar matcher och mål i två kolumner.
+- **Uppdateringar:** som i Gizmo/Streamr frågar appen GitHub om senaste release (`app-b<versionCode>`, högst var 3:e timme och under klockan → *Sök efter uppdatering*), laddar ned APK:n och installerar via Androids PackageInstaller. versionCode = antal commits.
+
+```bash
+cd app && npm install
+RINKSIDE_DEV_URL=http://<macens-ip>:3000 npx cap sync android   # debug mot lokala dev-servern (npm run dev)
+cd android && ./gradlew assembleDebug                               # app/build/outputs/apk/debug/app-debug.apk
+zsh scripts/release-android.sh "vad som är nytt"                    # signerad release + GitHub-release
+```
+
+Release signeras med `app/android/keystore.properties` + `rinkside-release.jks` (ingår inte i repot – spara en kopia, utan nyckeln går appen inte att uppdatera). `google-services.json` (Firebase-projektet `rinkside-62521`, bara FCM) ligger i `app/android/app/`.
+
+## Notisservern (Cloudflare Worker)
+
+`worker/` – gratisplanen, cron varje minut och D1 (`rinkside-push`) för läget.
+
+- Läser `/v1/score/now`, jämför med förra läget och skickar **mål, periodslut och slutresultat** som FCM-datameddelanden till ämnet `goals`. Hoppar ut direkt när inga matcher pågår (1 anrop + 1 D1-läsning per minut).
+- **Personligt:** vid mål hämtas play-by-play (för målvakten, `goalieInNetId`) och spelarna matchas mot varje enhets trupper (lag + initial + efternamn, `public/marks.js`). Min spelare gör mål/assist eller min målvakt släpper in → `mine`; motståndarens → `opp`.
+- **Trupper** hämtas från `/api/league?yahoo=<liga>&team=<id>` (och motståndaren via veckans matchup), högst var 10:e minut, och cachas i D1.
+- FCM HTTP v1 med OAuth-token från tjänstekontot (RS256 i WebCrypto), cachad i D1 i cirka 55 minuter. Varje körning håller sig under 45 anrop.
+- `POST /register {token, profile, leagues, settings}` sparar enheten, `POST /test {token}` skickar en testnotis, `GET /` visar status.
+
+```bash
+cd worker
+wrangler d1 execute rinkside-push --remote --file=schema.sql
+wrangler secret put FCM_SERVICE_ACCOUNT     # hela JSON-nyckeln för Firebase-tjänstekontot
+wrangler deploy
+```
+
 ## Formindex (veckoschemat)
 
 Bygger på de lagmått som definieras i [jordanpolischuk/nhl_trend_tracker](https://github.com/jordanpolischuk/nhl_trend_tracker) (`fact_team_day`: vinstrad samt vinster och mål för/emot över de senaste 10 matcherna). Repot innehåller ännu ingen färdig formel, så vägningen är vår egen (`lib/week.js`, `computeForm`):

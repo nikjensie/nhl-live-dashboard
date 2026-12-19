@@ -1,0 +1,20 @@
+# Rinksides notisserver: Cloudflare Worker (gratisplanen) med cron varje minut och D1 för läget.
+name = "rinkside-push"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rinkside-push"
+database_id = "5112d8bb-a946-489e-a976-62358c54b233"
+
+[vars]
+# Vercel-api:t som trupperna hämtas från
+RINKSIDE_API = "https://nhl-live-dashboard.vercel.app"
+
+# Hemlighet (läggs in med: wrangler secret put FCM_SERVICE_ACCOUNT)
+#   FCM_SERVICE_ACCOUNT = hela JSON-nyckeln för Firebase-tjänstekontot (projekt rinkside-62521)

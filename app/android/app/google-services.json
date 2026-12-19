@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "505656546355",
+    "project_id": "rinkside-62521",
+    "storage_bucket": "rinkside-62521.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:505656546355:android:b4dde7489978f507923f46",
+        "android_client_info": {
+          "package_name": "se.gizmo.rinkside"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCOj6WsANtUbB9SteU7FW0pNmVF4AfXDSI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
