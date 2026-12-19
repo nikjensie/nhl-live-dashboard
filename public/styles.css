@@ -24,11 +24,6 @@
   --me-bg: rgba(251, 146, 60, 0.16);
   --opp: #7dd3fc;
   --opp-bg: rgba(125, 211, 252, 0.14);
-  /* Andra Yahoo-ligan: röd (mitt lag) och mörkblå (motståndare) */
-  --me2: #f87171;
-  --me2-bg: rgba(248, 113, 113, 0.16);
-  --opp2: #6b8cff;
-  --opp2-bg: rgba(79, 112, 255, 0.18);
   --win: #22c55e;
   --lose: #ef4444;
 
@@ -74,10 +69,6 @@
   --me-bg: rgba(249, 115, 22, 0.16);
   --opp: #0369a1;
   --opp-bg: rgba(14, 165, 233, 0.14);
-  --me2: #dc2626;
-  --me2-bg: rgba(220, 38, 38, 0.12);
-  --opp2: #1e3a8a;
-  --opp2-bg: rgba(30, 58, 138, 0.12);
   --win: #15803d;
   --lose: #dc2626;
 
@@ -891,17 +882,9 @@ body.no-yahoo #account { display: none !important; }
 /* Matchup-fliken avstängd (visa med ?matchup) */
 body.no-matchup .viewnav [data-view="matchup"], body.no-matchup .tabbar [data-tab="matchup"] { display: none !important; }
 
-/* Andra ligan: röd / mörkblå */
-.fp.me.alt, .ft i.me.alt { color: var(--me2); background: var(--me2-bg); }
-.fp.opp.alt, .ft i.opp.alt { color: var(--opp2); background: var(--opp2-bg); }
-.fp.bench.alt { background: none; }
-.yl-team.me.alt .yl-name b { color: var(--me2); }
-.yl-team.opp.alt .yl-name b { color: var(--opp2); }
-.yl-mu.mine.alt { border-color: color-mix(in srgb, var(--me2) 55%, var(--line)); }
 .yl-league { display: flex; flex-direction: column; gap: 10px; }
 .yl-league + .yl-league { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.yl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--me); margin-right: 6px; vertical-align: 1px; }
-.yl-dot.alt { background: var(--me2); }
+.yl-tag { font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: .03em; color: var(--muted); background: var(--card-2); padding: 2px 4px; border-radius: 3px; }
 .yl-actions { display: flex; gap: 8px; }
 .yl-add { margin-top: 4px; }
 .yl-star { font-size: 13px; margin-right: 4px; vertical-align: 2px; }
@@ -947,14 +930,11 @@ body.no-matchup .viewnav [data-view="matchup"], body.no-matchup .tabbar [data-ta
 .yl-pn span { font-size: 11px; color: var(--dim); }
 .yl-sts { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; max-width: 60%; }
 .yl-lst { display: flex; align-items: center; gap: 5px; }
-.yl-lst .yl-dot { margin: 0; }
-.yl-st { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.yl-lst .yl-st { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .yl-st small { font-weight: 500; color: var(--dim); }
 .yl-st.own { color: var(--text); }
 .yl-st.own.me { color: var(--me); }
 .yl-st.own.opp { color: var(--opp); }
-.yl-st.own.me.alt { color: var(--me2); }
-.yl-st.own.opp.alt { color: var(--opp2); }
 .yl-st.fa { color: var(--pp); background: var(--pp-bg); border-radius: 4px; padding: 0 5px; }
 .yl-st.w { color: var(--goal); background: var(--goal-bg); border-radius: 4px; padding: 0 5px; }
 @media (max-width: 900px) { .yl-search input { font-size: 16px; } }

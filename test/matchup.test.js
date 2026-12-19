@@ -163,15 +163,18 @@ test('parsePaste: matchup-sidan utan "logo" (mobilkopiering) hittar ändå lagen
   }
 });
 
-test('markeringar: andra ligan får alt-färg, första ligan går före', async () => {
+test('markeringar: samma färg i alla ligor, mitt lag går före motståndare', async () => {
   const { buildIndex, summarize } = await import('../public/marks.js');
   const idx = buildIndex({ leagues: [
     { key: 'a', name: 'Trades R Us', me: { players: [{ name: 'Connor McDavid', team: 'EDM' }] }, opp: { players: [] } },
-    { key: 'b', name: 'Killingbird', alt: true, me: { players: [{ name: 'Nick Suzuki', team: 'MTL' }, { name: 'Connor McDavid', team: 'EDM' }] }, opp: { players: [{ name: 'Auston Matthews', team: 'TOR' }] } },
+    { key: 'b', name: 'Killingbird', me: { players: [{ name: 'Nick Suzuki', team: 'MTL' }] }, opp: { players: [{ name: 'Auston Matthews', team: 'TOR' }, { name: 'Connor McDavid', team: 'EDM' }] } },
   ] });
-  assert.equal(summarize(idx.lookup('MTL', 'Nick Suzuki')).alt, true);
+  assert.equal(summarize(idx.lookup('MTL', 'Nick Suzuki')).side, 'me');
   assert.equal(summarize(idx.lookup('TOR', 'Auston Matthews')).side, 'opp');
-  assert.equal(summarize(idx.lookup('EDM', 'Connor McDavid')).alt, false);
+  const mc = summarize(idx.lookup('EDM', 'Connor McDavid'));
+  assert.equal(mc.side, 'me');
+  assert.deepEqual(mc.hits.map((h) => [h.side, h.tag]), [['me', 'TRU'], ['opp', 'KIL']]);
+  assert.equal('alt' in mc, false);
 });
 
 test('goalieStats och målvakter per mål', async () => {
