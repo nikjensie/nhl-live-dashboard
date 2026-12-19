@@ -1193,7 +1193,7 @@ body.native .pushbtn { display: inline-grid; }
 .yl-trow:disabled { cursor: default; opacity: .6; }
 .yl-trow.me .yl-pn b, .yl-trow.me .yl-fp { color: var(--me); }
 .yl-trow.opp .yl-pn b, .yl-trow.opp .yl-fp { color: var(--opp); }
-.yl-trow .yl-fp { font-size: 16px; }
+.yl-trow .yl-fp { font-size: 16px; display: flex; align-items: center; justify-content: flex-end; min-width: 64px; }
 .yl-chev { color: var(--dim); font-size: 13px; line-height: 1; transition: transform .2s; }
 .yl-trow[aria-expanded="true"] .yl-chev { transform: rotate(180deg); }
 .yl-tdet { margin: 0 0 9px 30px; padding: 6px 10px; background: var(--bg-2); border-radius: 10px; font-size: 12px; }

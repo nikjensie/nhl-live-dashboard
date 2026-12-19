@@ -302,8 +302,8 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
         const side = L.team && String(t.id) === String(L.team) ? 'me' : mu?.teams.some((x) => String(x.id) === String(t.id)) ? 'opp' : '';
         return `<li><button type="button" class="yl-trow ${side}" data-yl-open="${id}" aria-expanded="${!!open}"${d ? '' : ' disabled'}>
           <span class="yl-rk">${k + 1}</span>
-          <span class="yl-pn"><b>${d && d.total === best ? '<span class="yl-star" title="Dagens högsta poäng i ligan">⭐</span>' : ''}${esc(t.name)}</b><span>${d ? dayStatus(d) : 'truppen kunde inte läsas'}</span></span>
-          <span class="yl-fp${d?.live ? ' live' : ''}">${d ? fmt1(d.total) : '–'}</span>
+          <span class="yl-pn"><b>${esc(t.name)}</b><span>${d ? dayStatus(d) : 'truppen kunde inte läsas'}</span></span>
+          <span class="yl-fp${d?.live ? ' live' : ''}"><span class="yl-slot">${d && d.total === best ? '<span class="yl-star" title="Dagens högsta poäng i ligan">⭐</span>' : ''}</span>${d ? fmt1(d.total) : '–'}</span>
           <span class="yl-chev" aria-hidden="true">${d ? '⌄' : ''}</span></button>
           ${open ? `<div class="yl-tdet">${d.players.length ? d.players.map((p) => `<div class="${p.bench ? 'bench' : p.state === 'pre' ? 'pre' : ''}">
               <span>${p.state === 'live' && !p.bench ? '<i class="dot"></i>' : ''}${esc(p.name)} <small>${esc(p.team)}${p.bench ? ' · bänk, räknas inte' : p.state === 'pre' ? ' · har inte spelat än' : p.line ? ` · ${esc(p.line)}` : ''}</small></span>
