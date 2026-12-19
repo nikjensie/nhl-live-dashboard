@@ -61,6 +61,19 @@ gh repo create nhl-live-dashboard --private --source=. --push
 
 Importera sedan repot på vercel.com (Framework preset: *Other*, inga build-inställningar behövs – `vercel.json` pekar ut `public/` och funktionerna i `api/`), lägg in miljövariablerna och driftsätt.
 
+### Glömd PIN
+
+PIN:en sparas bara som en HMAC med `SESSION_SECRET`, så den går inte att ta fram – men profilen kan få en ny. Inställningarna ligger kvar, spärren efter felförsök tas bort och inloggade enheter förblir inloggade.
+
+```bash
+vercel env pull .env.production.local --environment=production
+npm run reset-pin -- "Anna Svensson"        # slumpar en sexsiffrig PIN
+npm run reset-pin -- anna-svensson 4321     # eller välj själv
+npm run reset-pin -- --list                 # alla profiler
+```
+
+Är `SESSION_SECRET` markerad som *Sensitive* i Vercel följer den inte med `vercel env pull`; skriv då in värdet i filen själv. Filen ignoreras av git – ta gärna bort den efteråt.
+
 ## Struktur
 
 ```

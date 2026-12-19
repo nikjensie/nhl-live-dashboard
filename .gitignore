@@ -8,3 +8,5 @@ public/_test/
 app/node_modules/
 app/android/keystore.properties*
 app/android/*.jks
+.env.*
+!.env.example

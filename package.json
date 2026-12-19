@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "node dev-server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "reset-pin": "node scripts/reset-pin.mjs"
   },
   "dependencies": {
     "@vercel/blob": "1.1.1"
