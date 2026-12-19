@@ -305,7 +305,8 @@ async function test(req, env) {
   const oauth = await accessToken(env, budget);
   const r = await send(env, oauth, { token }, {
     kind, tag: `t-${Date.now()}`, game: 'test', teams: '', at: Date.now(),
-    title: 'Testnotis från Rinkside', body: 'Notisservern når din telefon.',
+    title: String(body.title || 'Testnotis från Rinkside').slice(0, 120),
+    body: String(body.body || 'Notisservern når din telefon.').slice(0, 300),
   }, budget);
   return json(r, r.ok ? 200 : 502);
 }
