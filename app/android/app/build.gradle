@@ -3,7 +3,8 @@ apply plugin: 'com.android.application'
 // versionCode = antal commits (som i Gizmo/Streamr), så att en ny release alltid har högre nummer.
 def commitCount = providers.exec { commandLine 'git', 'rev-list', '--count', 'HEAD'; ignoreExitValue = true }
     .standardOutput.asText.get().trim()
-def appVersionCode = commitCount.isInteger() ? commitCount.toInteger() : 1
+// RINKSIDE_VERSION_CODE: bara för att prova uppdateringar (en lägre version än senaste releasen)
+def appVersionCode = System.getenv('RINKSIDE_VERSION_CODE')?.toInteger() ?: (commitCount.isInteger() ? commitCount.toInteger() : 1)
 
 // Signering: samma nyckel lokalt och i CI, annars går uppdateringar inte att installera.
 // Lokalt: app/android/keystore.properties (checkas aldrig in). CI: SIGNING_STORE_FILE m.fl.

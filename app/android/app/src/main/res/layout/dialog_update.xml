@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uppdateringsrutan i Rinksides stil (Updater.UpdateDialog) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:background="@drawable/upd_card"
+    android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="24dp" android:paddingBottom="20dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="56dp" android:layout_height="56dp"
+            android:padding="0dp"
+            android:src="@drawable/app_badge" android:importantForAccessibility="no"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginStart="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="NY VERSION" android:textColor="#F5B83D" android:textSize="12sp"
+                android:letterSpacing="0.14" android:fontFamily="sans-serif-condensed" android:textStyle="bold"/>
+            <TextView android:id="@+id/upd_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Rinkside" android:textColor="#E8EDF3" android:textSize="24sp"
+                android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:layout_marginTop="2dp"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView android:id="@+id/upd_versions" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:background="@drawable/upd_chip"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="5dp" android:paddingBottom="5dp"
+        android:textColor="#C3CDD9" android:textSize="13sp" android:fontFamily="sans-serif-medium"/>
+
+    <TextView android:id="@+id/upd_notes" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="14dp" android:textColor="#C3CDD9" android:textSize="15sp" android:lineSpacingMultiplier="1.2"/>
+
+    <LinearLayout android:id="@+id/upd_progress_box" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_marginTop="20dp" android:visibility="gone">
+        <ProgressBar android:id="@+id/upd_progress" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="8dp"
+            android:max="100" android:progressDrawable="@drawable/upd_progress"/>
+        <TextView android:id="@+id/upd_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:textColor="#8A97A8" android:textSize="13sp"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/upd_buttons" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="22dp" android:gravity="center_vertical">
+        <TextView android:id="@+id/upd_later" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+            android:gravity="center" android:background="@drawable/upd_btn_ghost" android:text="Senare"
+            android:textColor="#C3CDD9" android:textSize="15sp" android:fontFamily="sans-serif-medium"
+            android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/upd_go" android:layout_width="0dp" android:layout_weight="1.4" android:layout_height="48dp"
+            android:layout_marginStart="12dp" android:gravity="center" android:background="@drawable/upd_btn"
+            android:text="Uppdatera" android:textColor="#111111" android:textSize="16sp" android:textStyle="bold"
+            android:clickable="true" android:focusable="true"/>
+    </LinearLayout>
+
+    <TextView android:id="@+id/upd_skip" android:layout_width="match_parent" android:layout_height="40dp"
+        android:layout_marginTop="6dp" android:gravity="center" android:text="Hoppa över den här versionen"
+        android:textColor="#5D6B7D" android:textSize="13sp" android:clickable="true" android:focusable="true"/>
+</LinearLayout>

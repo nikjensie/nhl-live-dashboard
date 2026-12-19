@@ -21,6 +21,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        Updater.onResume(this);
+    }
+
+    @Override
     public void onStop() {
         super.onStop();
         // En nedladdad uppdatering installeras när appen lämnas, så att den inte avbryter

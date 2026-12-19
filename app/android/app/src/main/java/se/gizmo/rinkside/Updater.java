@@ -1,7 +1,6 @@
 package se.gizmo.rinkside;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -13,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.Toast;
 import java.io.File;
 import java.io.FileInputStream;
@@ -74,8 +74,8 @@ public final class Updater {
                 sp(a).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
                 if (r == null) return;
                 pending = fetch(a, r);
-            } catch (Exception ignored) {
-                // Nästa start försöker igen
+            } catch (Exception e) {
+                Log.w("RinksideUpdater", "Nedladdningen misslyckades", e); // nästa start försöker igen
             }
         }).start();
     }
@@ -85,7 +85,7 @@ public final class Updater {
         File f = pending;
         if (f == null || !f.exists()) return;
         pending = null;
-        new Thread(() -> { try { install(c, f); } catch (Exception ignored) {} }).start();
+        new Thread(() -> { try { install(c, f); } catch (Exception e) { Log.w("RinksideUpdater", "Installationen misslyckades", e); } }).start();
     }
 
     /** Sök efter ny version och fråga användaren. manual = visa även "senaste versionen" och fel. */
@@ -96,6 +96,7 @@ public final class Updater {
                 r = checkNewer();
                 sp(a).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
             } catch (Exception e) {
+                Log.w("RinksideUpdater", "Sökningen misslyckades", e);
                 if (manual) a.runOnUiThread(() -> Toast.makeText(a, "Kunde inte söka efter uppdatering", Toast.LENGTH_SHORT).show());
                 return;
             }
@@ -105,17 +106,7 @@ public final class Updater {
             }
             if (!manual && sp(a).getInt("skipped", 0) == r.versionCode) return;
             final Release rel = r;
-            a.runOnUiThread(() -> {
-                if (a.isFinishing()) return;
-                String notes = rel.notes == null || rel.notes.isEmpty() ? "" : "\n\n" + rel.notes;
-                new AlertDialog.Builder(a)
-                    .setTitle("Ny version av Rinkside")
-                    .setMessage(rel.name + " finns att installera." + notes)
-                    .setPositiveButton("Uppdatera", (d, w) -> download(a, rel))
-                    .setNegativeButton("Senare", null)
-                    .setNeutralButton("Hoppa över", (d, w) -> sp(a).edit().putInt("skipped", rel.versionCode).apply())
-                    .show();
-            });
+            a.runOnUiThread(() -> { if (!a.isFinishing()) new UpdateDialog(a, rel).show(); });
         }).start();
     }
 
@@ -134,6 +125,7 @@ public final class Updater {
         int i = tag.lastIndexOf('b');
         int code;
         try { code = Integer.parseInt(tag.substring(i + 1)); } catch (Exception e) { return null; }
+        Log.i("RinksideUpdater", "Senaste release " + code + ", appen " + BuildConfig.VERSION_CODE);
         if (code <= BuildConfig.VERSION_CODE) return null;
         JSONArray assets = o.optJSONArray("assets");
         if (assets == null) return null;
@@ -146,23 +138,11 @@ public final class Updater {
         return null;
     }
 
-    static void download(Activity a, Release r) {
-        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(a, "Tillåt Rinkside att installera appar och tryck Uppdatera igen", Toast.LENGTH_LONG).show();
-            a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
-            return;
-        }
-        Toast.makeText(a, "Laddar ned " + r.name + " …", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            try {
-                install(a, fetch(a, r));
-            } catch (Exception e) {
-                a.runOnUiThread(() -> Toast.makeText(a, "Uppdateringen misslyckades: " + e.getMessage(), Toast.LENGTH_LONG).show());
-            }
-        }).start();
-    }
+    interface Progress { void on(float fraction); }
 
-    static File fetch(Context c, Release r) throws Exception {
+    static File fetch(Context c, Release r) throws Exception { return fetch(c, r, null); }
+
+    static File fetch(Context c, Release r, Progress progress) throws Exception {
         File dir = new File(c.getCacheDir(), "updates");
         dir.mkdirs();
         File[] old = dir.listFiles();
@@ -172,10 +152,16 @@ public final class Updater {
         con.setInstanceFollowRedirects(true);
         con.setRequestProperty("User-Agent", "Rinkside-updater");
         if (con.getResponseCode() != 200) throw new Exception("Nedladdningen misslyckades (" + con.getResponseCode() + ")");
+        long total = con.getContentLengthLong() > 0 ? con.getContentLengthLong() : r.size;
+        long read = 0;
         try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(file)) {
             byte[] buf = new byte[64 * 1024];
             int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                read += n;
+                if (progress != null && total > 0) progress.on(Math.min(1f, (float) read / total));
+            }
         }
         return file;
     }
@@ -198,6 +184,112 @@ public final class Updater {
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             PendingIntent pi = PendingIntent.getBroadcast(c, id, new Intent(c, InstallReceiver.class).setPackage(c.getPackageName()), flags);
             session.commit(pi.getIntentSender());
+        }
+    }
+
+    /** Dialogen som väntar på att "Installera okända appar" ska tillåtas. */
+    private static UpdateDialog awaitingPermission;
+
+    /** Från MainActivity.onResume: fortsätt när användaren kommer tillbaka från inställningen. */
+    public static void onResume(Activity a) {
+        UpdateDialog d = awaitingPermission;
+        if (d == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+            d.status("Rinkside behöver få installera appar. Tryck Uppdatera för att öppna inställningen igen.");
+            d.buttons(true);
+            return;
+        }
+        awaitingPermission = null;
+        d.start();
+    }
+
+    /** Uppdateringsrutan i Rinksides stil: ikon, versioner, nyheter, förlopp under nedladdningen. */
+    static final class UpdateDialog {
+        private final Activity a;
+        private final Release r;
+        private final android.app.Dialog dlg;
+        private final android.view.View progressBox, buttons, skip;
+        private final android.widget.ProgressBar bar;
+        private final android.widget.TextView statusView;
+
+        UpdateDialog(Activity a, Release r) {
+            this.a = a;
+            this.r = r;
+            dlg = new android.app.Dialog(a);
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            dlg.setContentView(R.layout.dialog_update);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                int width = Math.min(a.getResources().getDisplayMetrics().widthPixels - dp(32), dp(440));
+                w.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                w.setDimAmount(0.72f);
+            }
+            android.widget.TextView title = dlg.findViewById(R.id.upd_title);
+            android.widget.TextView versions = dlg.findViewById(R.id.upd_versions);
+            android.widget.TextView notes = dlg.findViewById(R.id.upd_notes);
+            progressBox = dlg.findViewById(R.id.upd_progress_box);
+            buttons = dlg.findViewById(R.id.upd_buttons);
+            skip = dlg.findViewById(R.id.upd_skip);
+            bar = dlg.findViewById(R.id.upd_progress);
+            statusView = dlg.findViewById(R.id.upd_status);
+            title.setText(r.name == null || r.name.isEmpty() ? "Rinkside" : r.name);
+            versions.setText(BuildConfig.VERSION_NAME.replace("-debug", "") + "  →  1." + r.versionCode);
+            String n = r.notes == null ? "" : r.notes.trim();
+            notes.setText(n.isEmpty() ? "En ny version av Rinkside finns att installera." : n);
+            dlg.findViewById(R.id.upd_later).setOnClickListener(v -> dlg.dismiss());
+            skip.setOnClickListener(v -> { sp(a).edit().putInt("skipped", r.versionCode).apply(); dlg.dismiss(); });
+            dlg.findViewById(R.id.upd_go).setOnClickListener(v -> go());
+            dlg.setOnDismissListener(d -> { if (awaitingPermission == this) awaitingPermission = null; });
+        }
+
+        private int dp(int v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
+
+        void show() { dlg.show(); }
+
+        void status(String s) { progressBox.setVisibility(android.view.View.VISIBLE); statusView.setText(s); }
+
+        void buttons(boolean on) {
+            buttons.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+            skip.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+        }
+
+        private void go() {
+            if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                awaitingPermission = this;
+                buttons(false);
+                bar.setVisibility(android.view.View.GONE);
+                status("Slå på \"Tillåt behörigheten\" och gå tillbaka – uppdateringen fortsätter av sig själv.");
+                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+                return;
+            }
+            start();
+        }
+
+        void start() {
+            buttons(false);
+            dlg.setCancelable(false);
+            bar.setVisibility(android.view.View.VISIBLE);
+            bar.setProgress(0);
+            status("Laddar ned …");
+            new Thread(() -> {
+                try {
+                    File f = fetch(a, r, frac -> a.runOnUiThread(() -> {
+                        bar.setProgress(Math.round(frac * 100));
+                        statusView.setText("Laddar ned … " + Math.round(frac * 100) + " %");
+                    }));
+                    a.runOnUiThread(() -> { bar.setProgress(100); statusView.setText("Installerar …"); });
+                    install(a, f);
+                } catch (Exception e) {
+                    Log.w("RinksideUpdater", "Uppdateringen misslyckades", e);
+                    a.runOnUiThread(() -> {
+                        dlg.setCancelable(true);
+                        bar.setVisibility(android.view.View.GONE);
+                        status("Det gick inte att uppdatera: " + e.getMessage());
+                        buttons(true);
+                    });
+                }
+            }).start();
         }
     }
 

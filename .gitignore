@@ -6,5 +6,5 @@ node_modules/
 public/_test/
 # Android-appen
 app/node_modules/
-app/android/keystore.properties
+app/android/keystore.properties*
 app/android/*.jks

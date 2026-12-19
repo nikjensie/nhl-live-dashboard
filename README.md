@@ -103,7 +103,7 @@ cd android && ./gradlew assembleDebug                               # app/build/
 zsh scripts/release-android.sh "vad som är nytt"                    # signerad release + GitHub-release
 ```
 
-Release signeras med `app/android/keystore.properties` + `rinkside-release.jks` (ingår inte i repot – spara en kopia, utan nyckeln går appen inte att uppdatera). `google-services.json` (Firebase-projektet `rinkside-62521`, bara FCM) ligger i `app/android/app/`.
+Release signeras med samma nyckel som GizmoWeather (`~/.android/gizmoweather-release.jks`, kopia av inställningarna i `app/android/keystore.properties`; ingår inte i repot). Samma utvecklarnyckel gör att Google Play Protect känner igen appen och släpper igenom uppdateringarna. Utan nyckeln går appen inte att uppdatera – spara en kopia. `google-services.json` (Firebase-projektet `rinkside-62521`, bara FCM) ligger i `app/android/app/`.
 
 ## Notisservern (Cloudflare Worker)
 
