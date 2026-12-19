@@ -114,6 +114,8 @@ public final class Updater {
         HttpURLConnection con = (HttpURLConnection) new URL(LATEST).openConnection();
         con.setRequestProperty("Accept", "application/vnd.github+json");
         con.setRequestProperty("User-Agent", "Rinkside-updater");
+        con.setRequestProperty("Cache-Control", "no-cache");
+        con.setUseCaches(false);
         con.setConnectTimeout(15000);
         con.setReadTimeout(30000);
         if (con.getResponseCode() == 404) return null; // ingen release än
@@ -167,13 +169,14 @@ public final class Updater {
     }
 
     /** Installerar via PackageInstaller-session; Androids bekräftelseruta öppnas av InstallReceiver. */
-    static void install(Context c, File file) throws Exception {
+    static int install(Context c, File file) throws Exception {
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(c.getPackageName());
         params.setSize(file.length());
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = installer.createSession(params);
+        sp(c).edit().putLong("installStarted", System.currentTimeMillis()).apply(); // UpdatedReceiver startar om appen
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (InputStream in = new FileInputStream(file); OutputStream out = session.openWrite("rinkside.apk", 0, file.length())) {
                 byte[] buf = new byte[64 * 1024];
@@ -185,7 +188,12 @@ public final class Updater {
             PendingIntent pi = PendingIntent.getBroadcast(c, id, new Intent(c, InstallReceiver.class).setPackage(c.getPackageName()), flags);
             session.commit(pi.getIntentSender());
         }
+        return id;
     }
+
+    /** Dialogen vars installation pågår (får felet från InstallReceiver). */
+    private static UpdateDialog installing;
+    private static int installingSession = -1;
 
     /** Dialogen som väntar på att "Installera okända appar" ska tillåtas. */
     private static UpdateDialog awaitingPermission;
@@ -279,17 +287,24 @@ public final class Updater {
                         statusView.setText("Laddar ned … " + Math.round(frac * 100) + " %");
                     }));
                     a.runOnUiThread(() -> { bar.setProgress(100); statusView.setText("Installerar …"); });
-                    install(a, f);
+                    installing = this;
+                    installingSession = install(a, f);
                 } catch (Exception e) {
                     Log.w("RinksideUpdater", "Uppdateringen misslyckades", e);
-                    a.runOnUiThread(() -> {
-                        dlg.setCancelable(true);
-                        bar.setVisibility(android.view.View.GONE);
-                        status("Det gick inte att uppdatera: " + e.getMessage());
-                        buttons(true);
-                    });
+                    failed("Det gick inte att uppdatera: " + e.getMessage());
                 }
             }).start();
+        }
+
+        void failed(String msg) {
+            a.runOnUiThread(() -> {
+                if (installing == this) installing = null;
+                if (a.isFinishing()) return;
+                dlg.setCancelable(true);
+                bar.setVisibility(android.view.View.GONE);
+                status(msg);
+                buttons(true);
+            });
         }
     }
 
@@ -307,7 +322,43 @@ public final class Updater {
                 try { c.startActivity(confirm); } catch (Exception ignored) {}
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                Toast.makeText(c, "Uppdateringen avbröts" + (m != null ? ": " + m : ""), Toast.LENGTH_LONG).show();
+                Log.w("RinksideUpdater", "Installationen avbröts: " + status + " " + m);
+                int session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -2);
+                UpdateDialog d = session == installingSession ? installing : null; // gamla sessioners besked hör inte hit
+                if (d != null) installing = null;
+                if (d != null) d.failed(status == PackageInstaller.STATUS_FAILURE_ABORTED
+                    ? "Uppdateringen avbröts."
+                    : status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE
+                        ? "Versionen kunde inte installeras över den här appen."
+                        : "Det gick inte att installera" + (m != null ? ": " + m : "."));
+                else if (installing == null) Toast.makeText(c, "Uppdateringen avbröts" + (m != null ? ": " + m : ""), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    /**
+     * Körs i den nya versionen direkt efter en uppdatering (MY_PACKAGE_REPLACED) och öppnar appen igen,
+     * om uppdateringen gjordes av Updater de senaste 30 minuterna. Android stoppar ofta starter från
+     * bakgrunden, så starten görs även via ett väckarklockelarm om en sekund (som får öppna aktiviteter).
+     */
+    public static class UpdatedReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
+            long started = sp(c).getLong("installStarted", 0);
+            sp(c).edit().remove("installStarted").apply();
+            if (System.currentTimeMillis() - started > 30 * 60_000L) return;
+            Intent launch = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            if (launch == null) return;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { c.startActivity(launch); } catch (Exception ignored) {}
+            try {
+                android.app.AlarmManager am = c.getSystemService(android.app.AlarmManager.class);
+                if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) return;
+                PendingIntent pi = PendingIntent.getActivity(c, 7, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                am.setAlarmClock(new android.app.AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 1000, pi), pi);
+            } catch (Exception e) {
+                Log.w("RinksideUpdater", "Kunde inte starta om", e);
             }
         }
     }

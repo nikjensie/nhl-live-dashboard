@@ -33,6 +33,11 @@
 
         <!-- Status för appuppdateringar (öppnar Androids bekräftelseruta) -->
         <receiver android:name=".Updater$InstallReceiver" android:exported="false" />
+        <receiver android:name=".Updater$UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -51,4 +56,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Omstart efter uppdatering via väckarklockelarm (Updater.UpdatedReceiver) -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>
