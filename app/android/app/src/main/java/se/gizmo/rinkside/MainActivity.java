@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
+        Updater.onStop();
         // En nedladdad uppdatering installeras när appen lämnas, så att den inte avbryter
         Updater.installPending(this);
     }

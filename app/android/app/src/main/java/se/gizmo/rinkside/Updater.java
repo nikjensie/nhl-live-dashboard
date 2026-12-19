@@ -198,8 +198,21 @@ public final class Updater {
     /** Dialogen som väntar på att "Installera okända appar" ska tillåtas. */
     private static UpdateDialog awaitingPermission;
 
+    /** Sant medan appen syns (MainActivity onResume–onStop). */
+    static volatile boolean visible;
+    /** Androids bekräftelse för en uppdatering som installerades medan appen låg i bakgrunden. */
+    private static Intent pendingConfirm;
+
+    public static void onStop() { visible = false; }
+
     /** Från MainActivity.onResume: fortsätt när användaren kommer tillbaka från inställningen. */
     public static void onResume(Activity a) {
+        visible = true;
+        Intent confirm = pendingConfirm;
+        if (confirm != null) {
+            pendingConfirm = null;
+            try { a.startActivity(confirm); } catch (Exception e) { Log.w("RinksideUpdater", "Kunde inte visa bekräftelsen", e); }
+        }
         UpdateDialog d = awaitingPermission;
         if (d == null) return;
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
@@ -319,7 +332,9 @@ public final class Updater {
                     : intent.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm == null) return;
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { c.startActivity(confirm); } catch (Exception ignored) {}
+                // I bakgrunden stoppar Android rutan: visa den när appen öppnas nästa gång
+                if (!visible) { pendingConfirm = confirm; return; }
+                try { c.startActivity(confirm); } catch (Exception e) { pendingConfirm = confirm; }
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Log.w("RinksideUpdater", "Installationen avbröts: " + status + " " + m);

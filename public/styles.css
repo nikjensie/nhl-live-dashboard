@@ -1014,3 +1014,19 @@ body.native .pushbtn { display: inline-grid; }
   body.native .games { grid-template-columns: 1fr; }
   body.native .legend { display: none; }
 }
+
+/* Kompakta matchkort: ej startade matcher och matcher med dolt resultat (inget att visa än) */
+.game.pre:not(.goal-flash) .g-top,
+.game.res-hidden:not(.goal-flash) .g-top { padding: 8px 12px 0; }
+.game.pre:not(.goal-flash) .g-teams,
+.game.res-hidden:not(.goal-flash) .g-teams { padding: 2px 12px 6px; }
+.game.pre:not(.goal-flash) .trow,
+.game.res-hidden:not(.goal-flash) .trow { grid-template-columns: 26px 1fr auto auto; gap: 8px; padding: 2px 0; }
+.game.pre:not(.goal-flash) .trow img,
+.game.res-hidden:not(.goal-flash) .trow img { width: 26px; height: 26px; }
+.game.pre:not(.goal-flash) .tname .abbr,
+.game.res-hidden:not(.goal-flash) .tname .abbr { font-size: 18px; }
+.game.pre:not(.goal-flash) .tname .full,
+.game.res-hidden:not(.goal-flash) .tname .full { font-size: 10px; }
+.game.pre:not(.goal-flash) .g-pre { padding: 2px 12px 8px; }
+.games:has(.game.pre) { gap: 10px; }
