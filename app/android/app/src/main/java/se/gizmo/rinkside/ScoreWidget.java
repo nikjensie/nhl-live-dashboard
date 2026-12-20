@@ -717,7 +717,7 @@ public class ScoreWidget extends AppWidgetProvider {
             if (pre) { v.setTextViewText(R.id.w_time, pillText(g)); v.setTextColor(R.id.w_time, th.fg); }
             v.setTextViewText(R.id.w_ascore, pre ? g.away : String.valueOf(g.as));
             v.setTextViewText(R.id.w_hscore, pre ? g.home : String.valueOf(g.hs));
-            for (int id : new int[] { R.id.w_ascore, R.id.w_hscore }) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, pre ? 17 : 40);
+            for (int id : new int[] { R.id.w_ascore, R.id.w_hscore }) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, pre ? 19 : 46);
             v.setTextColor(R.id.w_ascore, awayScored ? goalCol : th.fg);
             v.setTextColor(R.id.w_hscore, fresh && !awayScored ? goalCol : th.fg);
         } else {
@@ -733,7 +733,7 @@ public class ScoreWidget extends AppWidgetProvider {
             android.text.SpannableStringBuilder sc = sb();
             if (pre) {
                 add(sc, pillText(g), th.fg);
-                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 44);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 54);
                 v.setViewVisibility(R.id.w_sub, View.VISIBLE);
                 v.setTextViewText(R.id.w_sub, "Nedsläpp");
                 v.setTextColor(R.id.w_sub, th.muted);
@@ -741,7 +741,7 @@ public class ScoreWidget extends AppWidgetProvider {
                 add(sc, String.valueOf(g.as), awayScored ? goalCol : th.fg);
                 add(sc, "  –  ", th.dim, false, 0.5f);
                 add(sc, String.valueOf(g.hs), fresh && !awayScored ? goalCol : th.fg);
-                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 52);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 62);
                 v.setViewVisibility(R.id.w_sub, View.GONE);
             }
             v.setTextViewText(R.id.w_score, sc);
