@@ -30,7 +30,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -48,7 +47,8 @@ public class ScoreWidget extends AppWidgetProvider {
     static final String TOPIC_LIVE = "live";
     private static final String NHL = "https://api-web.nhle.com/v1";
     private static final int MAX_ROWS = 4;
-    private static final AtomicBoolean busy = new AtomicBoolean(false);
+    // När en hämtning startade (0 = ingen); en som hängt sig spärrar högst en minut
+    private static final java.util.concurrent.atomic.AtomicLong busy = new java.util.concurrent.atomic.AtomicLong(0);
     private static volatile long lastFetch = 0;
 
     // ---------- Livscykel ----------
@@ -102,7 +102,8 @@ public class ScoreWidget extends AppWidgetProvider {
     static void refresh(Context ctx, boolean force, PendingResult pr) {
         Context c = ctx.getApplicationContext();
         if (!force && System.currentTimeMillis() - lastFetch < 15_000) { if (pr != null) pr.finish(); return; }
-        if (!busy.compareAndSet(false, true)) { if (pr != null) pr.finish(); return; }
+        long now0 = System.currentTimeMillis(), was = busy.get();
+        if ((was != 0 && now0 - was < 60_000) || !busy.compareAndSet(was, now0)) { if (pr != null) pr.finish(); return; }
         new Thread(() -> {
             try {
                 List<Game> games = fetch(c);
@@ -116,7 +117,7 @@ public class ScoreWidget extends AppWidgetProvider {
                 Log.w(TAG, "Kunde inte uppdatera widgeten", e);
                 schedule(c, cached(c));
             } finally {
-                busy.set(false);
+                busy.set(0);
                 if (pr != null) pr.finish();
             }
         }).start();
