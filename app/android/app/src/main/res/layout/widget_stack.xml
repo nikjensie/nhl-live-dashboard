@@ -13,13 +13,14 @@
         android:id="@+id/s_empty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/w_glass"
+        android:background="@drawable/w_glass2"
         android:gravity="center"
         android:text="Inga matcher just nu"
         android:textColor="#C3C7CF"
         android:textSize="14sp" />
     <LinearLayout
         android:id="@+id/s_arrows"
+        android:visibility="gone"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"

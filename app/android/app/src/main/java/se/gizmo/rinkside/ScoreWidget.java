@@ -167,7 +167,7 @@ public class ScoreWidget extends AppWidgetProvider {
 
     // ---------- Data ----------
     static final class Game {
-        String id, away, home, state, venue = "", last, lastRaw, lastTeam, lastWhen;
+        String id, away, home, state, venue = "", last, lastRaw, lastTeam, lastWhen, lastShort;
         List<String> assists = new ArrayList<>();
         int as, hs, period, rem, asog = -1, hsog = -1;
         long start, changed;
@@ -177,7 +177,7 @@ public class ScoreWidget extends AppWidgetProvider {
 
         JSONObject toJson() throws Exception {
             return new JSONObject().put("id", id).put("away", away).put("home", home).put("state", state).put("venue", venue)
-                .put("last", last).put("lastRaw", lastRaw).put("assists", new JSONArray(assists)).put("lastTeam", lastTeam).put("lastWhen", lastWhen).put("as", as).put("hs", hs)
+                .put("last", last).put("lastRaw", lastRaw).put("assists", new JSONArray(assists)).put("lastTeam", lastTeam).put("lastShort", lastShort).put("lastWhen", lastWhen).put("as", as).put("hs", hs)
                 .put("period", period).put("rem", rem).put("asog", asog).put("hsog", hsog).put("start", start)
                 .put("changed", changed).put("playoff", playoff);
         }
@@ -185,7 +185,7 @@ public class ScoreWidget extends AppWidgetProvider {
         static Game fromJson(JSONObject o) {
             Game g = new Game();
             g.id = o.optString("id"); g.away = o.optString("away"); g.home = o.optString("home"); g.state = o.optString("state");
-            g.venue = o.optString("venue"); g.last = o.optString("last", null); g.lastRaw = o.optString("lastRaw", null);
+            g.venue = o.optString("venue"); g.last = o.optString("last", null); g.lastRaw = o.optString("lastRaw", null); g.lastShort = o.optString("lastShort", null);
             JSONArray as = o.optJSONArray("assists");
             for (int i = 0; as != null && i < as.length(); i++) g.assists.add(as.optString(i)); g.lastTeam = o.optString("lastTeam", null);
             g.lastWhen = o.optString("lastWhen", null); g.as = o.optInt("as"); g.hs = o.optInt("hs"); g.period = o.optInt("period");
@@ -270,6 +270,12 @@ public class ScoreWidget extends AppWidgetProvider {
                 JSONArray asx = x.optJSONArray("assists");
                 for (int k = 0; asx != null && k < asx.length(); k++) g.assists.add(text(asx.getJSONObject(k), "name"));
                 JSONObject xp = x.optJSONObject("periodDescriptor");
+                {
+                    int pn = xp != null ? xp.optInt("number") : x.optInt("period");
+                    String pt = xp != null ? xp.optString("periodType") : "REG";
+                    String tm = x.optString("timeInPeriod").replaceFirst("^0(\\d)", "$1");
+                    g.lastShort = "SO".equals(pt) ? "straffar" : tm + ("OT".equals(pt) ? " ÖT" : " P" + pn);
+                }
                 g.lastWhen = periodText(xp != null ? xp.optInt("number") : x.optInt("period"), xp != null ? xp.optString("periodType") : "REG", x.optString("timeInPeriod"));
             }
             // När ändrades ställningen senast? (målet lyfts fram en stund i widgeten)
@@ -431,53 +437,49 @@ public class ScoreWidget extends AppWidgetProvider {
         int count(Game g) { List<List<Hit>> x = inGame(g); return x.get(0).size() * 2 + x.get(1).size(); }
     }
 
-    // ---------- Ritning ----------
-    static final int ORANGE = 0xFFFF8A00;
+    // ---------- Ritning (v2) ----------
+    static final int ORANGE = 0xFFFF8A00, LIVE_RED = 0xFFFF453A;
+    static final boolean TINT = android.os.Build.VERSION.SDK_INT >= 31;
+    static final int COMPACT = 0, MEDIUM = 1, LARGE = 2;
 
     /** Färgerna för ett kort i valt utseende */
     static final class Theme {
-        int fg, sub, muted, dim;
+        int fg, sub, muted, dim, chip, foot;
         Theme(boolean light) {
-            fg = light ? 0xFF14171C : 0xFFF2F4F7; sub = light ? 0xFF3F4650 : 0xFFD5D9E0;
-            muted = light ? 0xFF59606C : 0xFFC3C7CF; dim = light ? 0xFF9AA0AA : 0xFF7D8594;
+            fg = light ? 0xFF14171C : 0xFFF4F5F7; sub = light ? 0xFF3F4650 : 0xFFD5D9E0;
+            muted = light ? 0xFF59606C : 0xFFA9AFBA; dim = light ? 0xFF9AA0AA : 0xFF6E7583;
+            chip = light ? 0x14000000 : 0x1EFFFFFF; foot = light ? 0x0D000000 : 0x12FFFFFF;
         }
     }
 
     static int alpha(int color, float a) { return (Math.round(Math.max(0, Math.min(1, a)) * 255) << 24) | (color & 0xFFFFFF); }
 
-    static int blend(int a, int b, float t) {
-        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-        int g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-        int bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
-        return 0xFF000000 | (r << 16) | (g << 8) | bl;
-    }
+    static android.content.res.ColorStateList csl(int c) { return android.content.res.ColorStateList.valueOf(c); }
 
-    static final boolean TINT = android.os.Build.VERSION.SDK_INT >= 31;
-
-    /** Kortets bakgrund: glas, mörkt eller ljust; tonat i matchup-färgen när tint != 0 */
-    static void background(RemoteViews v, Cfg cfg, int tint) {
+    /** Bakgrund: rökglas, mörkt eller ljust, med glöd i matchup-färgen vid mål (glow != 0) */
+    static void background(RemoteViews v, Cfg cfg, int glow) {
         float t = cfg.clear / 100f;
-        if (!TINT) { v.setInt(R.id.w_root, "setBackgroundResource", "glas".equals(cfg.look) ? R.drawable.w_glass : R.drawable.w_card); return; }
-        int color;
         if ("glas".equals(cfg.look)) {
-            v.setInt(R.id.w_root, "setBackgroundResource", R.drawable.w_glass);
-            color = tint != 0 ? alpha(tint, (1 - 0.6f * t) * 1.1f) : alpha(0xFFFFFF, 1 - 0.75f * t);
+            v.setImageViewResource(R.id.w_bg, R.drawable.w_glass2);
+            v.setInt(R.id.w_bg, "setImageAlpha", Math.round(255 * (1 - 0.65f * t)));
         } else {
-            v.setInt(R.id.w_root, "setBackgroundResource", R.drawable.w_solid);
-            boolean light = cfg.light();
-            int base = light ? 0xFFF8F9FB : 0xFF12151B;
-            if (tint != 0) base = blend(base, tint, light ? 0.16f : 0.24f);
-            color = alpha(base, 1 - 0.6f * t);
+            v.setImageViewResource(R.id.w_bg, R.drawable.w_solid2);
+            v.setInt(R.id.w_bg, "setColorFilter", cfg.light() ? 0xFFF8F9FB : 0xFF14171D);
+            v.setInt(R.id.w_bg, "setImageAlpha", Math.round(255 * (1 - 0.6f * t)));
         }
-        v.setColorStateList(R.id.w_root, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(color));
+        v.setViewVisibility(R.id.w_glow, glow != 0 ? View.VISIBLE : View.GONE);
+        if (glow != 0) {
+            v.setInt(R.id.w_glow, "setColorFilter", glow);
+            v.setInt(R.id.w_glow, "setImageAlpha", cfg.light() ? 120 : 200);
+        }
     }
 
-    static void pill(RemoteViews v, String text, int bg, int fg, int fallbackRes) {
+    static void pill(RemoteViews v, CharSequence text, int bg, int fg, int fallbackRes) {
         v.setTextViewText(R.id.w_pill, text);
         v.setTextColor(R.id.w_pill, fg);
         if (!TINT) { v.setInt(R.id.w_pill, "setBackgroundResource", fallbackRes); return; }
         v.setInt(R.id.w_pill, "setBackgroundResource", R.drawable.w_pill);
-        v.setColorStateList(R.id.w_pill, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(bg));
+        v.setColorStateList(R.id.w_pill, "setBackgroundTintList", csl(bg));
     }
 
     static String pillText(Game g) {
@@ -507,16 +509,21 @@ public class ScoreWidget extends AppWidgetProvider {
 
     static android.text.SpannableStringBuilder sb() { return new android.text.SpannableStringBuilder(); }
 
-    static void add(android.text.SpannableStringBuilder b, String s, int color) {
+    static void add(android.text.SpannableStringBuilder b, String s, int color) { add(b, s, color, false, 1f); }
+
+    static void add(android.text.SpannableStringBuilder b, String s, int color, boolean bold, float size) {
         int st = b.length();
         b.append(s);
-        if (color != 0) b.setSpan(new android.text.style.ForegroundColorSpan(color), st, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int f = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        if (color != 0) b.setSpan(new android.text.style.ForegroundColorSpan(color), st, b.length(), f);
+        if (bold) b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, b.length(), f);
+        if (size != 1f) b.setSpan(new android.text.style.RelativeSizeSpan(size), st, b.length(), f);
     }
 
     static String lastName(String n) { int i = n == null ? -1 : n.indexOf(' '); return i > 0 ? n.substring(i + 1) : n; }
 
-    /** "● Nylander, Marner   ● Suzuki" i respektive färg, eller null om ingen matchup-spelare spelar */
-    static CharSequence players(Roster r, Game g, boolean light) {
+    /** "● Hintz, Scheifele +2  ● Harley" i respektive färg, eller null om ingen matchup-spelare spelar */
+    static CharSequence players(Roster r, Game g, boolean light, int max) {
         List<List<Hit>> x = r.inGame(g);
         if (x.get(0).isEmpty() && x.get(1).isEmpty()) return null;
         android.text.SpannableStringBuilder b = sb();
@@ -524,10 +531,11 @@ public class ScoreWidget extends AppWidgetProvider {
             if (side.isEmpty()) continue;
             if (b.length() > 0) b.append("   ");
             int col = pal(side.get(0).pal, light);
-            add(b, "● ", col);
             java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
             for (Hit h : side) names.add(lastName(h.name));
-            add(b, android.text.TextUtils.join(", ", names), col);
+            List<String> l = new ArrayList<>(names);
+            String txt = l.size() > max ? android.text.TextUtils.join(", ", l.subList(0, max)) + " +" + (l.size() - max) : android.text.TextUtils.join(", ", l);
+            add(b, "● " + txt, col);
         }
         return b;
     }
@@ -540,103 +548,106 @@ public class ScoreWidget extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         Cfg cfg = Cfg.load(c);
         Roster r = cfg.matchup ? Roster.load(c) : new Roster();
-        int nLive = 0;
-        for (Game x : games) if (x.isLive()) nLive++;
-        boolean stack = cfg.swipe && TINT && nLive > 1;
         for (int id : ids(c)) {
-            try { m.updateAppWidget(id, stack ? stackViews(c, games, cfg, r, id) : views(c, games, cfg, r, m.getAppWidgetOptions(id))); }
-            catch (Exception e) { Log.w(TAG, "Widgeten kunde inte ritas", e); }
+            try {
+                RemoteViews v;
+                if (TINT) {
+                    java.util.Map<android.util.SizeF, RemoteViews> map = new java.util.HashMap<>();
+                    map.put(new android.util.SizeF(160f, 60f), build(c, games, cfg, r, COMPACT, id));
+                    map.put(new android.util.SizeF(160f, 150f), build(c, games, cfg, r, MEDIUM, id));
+                    map.put(new android.util.SizeF(160f, 270f), build(c, games, cfg, r, LARGE, id));
+                    v = new RemoteViews(map);
+                } else v = build(c, games, cfg, r, MEDIUM, id);
+                m.updateAppWidget(id, v);
+            } catch (Exception e) { Log.w(TAG, "Widgeten kunde inte ritas", e); }
         }
     }
 
     static final String ACTION_NAV = "se.gizmo.rinkside.WIDGET_NAV";
 
-    /** Svepläget: en kortstapel med en pågående match per kort */
-    static RemoteViews stackViews(Context c, List<Game> games, Cfg cfg, Roster r, int widgetId) {
-        RemoteViews root = new RemoteViews(c.getPackageName(), R.layout.widget_stack);
+    static RemoteViews build(Context c, List<Game> games, Cfg cfg, Roster r, int size, int widgetId) {
         List<Game> live = new ArrayList<>();
         for (Game g : games) if (g.isLive()) live.add(g);
-        android.widget.RemoteViews.RemoteCollectionItems.Builder b = new android.widget.RemoteViews.RemoteCollectionItems.Builder()
-            .setHasStableIds(true).setViewTypeCount(1);
+        if (cfg.swipe && TINT && live.size() > 1 && size != LARGE) return stackViews(c, live, cfg, r, size);
+        return single(c, games, cfg, r, size);
+    }
+
+    /** Svepläget: en kortstapel med en pågående match per kort */
+    static RemoteViews stackViews(Context c, List<Game> live, Cfg cfg, Roster r, int size) {
+        RemoteViews root = new RemoteViews(c.getPackageName(), R.layout.widget_stack);
+        RemoteViews.RemoteCollectionItems.Builder b = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
         int jump = -1;
         String jumped = Prefs.sp(c).getString("wjump", "");
         for (int i = 0; i < live.size(); i++) {
             Game g = live.get(i);
             long sid;
             try { sid = Long.parseLong(g.id); } catch (Exception e) { sid = i; }
-            b.addItem(sid, card(c, g, cfg, r, i, live.size(), true, nLiveText(live.size())));
+            RemoteViews card = card(c, g, cfg, r, size, i, live.size(), true);
+            card.setOnClickFillInIntent(R.id.w_root, new Intent());
+            b.addItem(sid, card);
             String key = g.id + ":" + g.as + "-" + g.hs;
-            if (jump < 0 && fresh(g) && !key.equals(jumped)) { jump = i; Prefs.sp(c).edit().putString("wjump", key).apply(); }
+            if (jump < 0 && fresh(g) && !key.equals(jumped)) jump = i;
         }
         root.setRemoteAdapter(R.id.w_stack, b.build());
         root.setEmptyView(R.id.w_stack, R.id.s_empty);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         root.setPendingIntentTemplate(R.id.w_stack, PendingIntent.getActivity(c, 5, open, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        for (int k = 0; k < 2; k++) {
-            Intent nav = new Intent(c, ScoreWidget.class).setAction(ACTION_NAV)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId).putExtra("next", k == 1);
-            root.setOnClickPendingIntent(k == 1 ? R.id.s_next : R.id.s_prev,
-                PendingIntent.getBroadcast(c, 100 + widgetId * 2 + k, nav, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        if (jump >= 0) {
+            root.setDisplayedChild(R.id.w_stack, jump);
+            if (size == MEDIUM) { Game g = live.get(jump); Prefs.sp(c).edit().putString("wjump", g.id + ":" + g.as + "-" + g.hs).apply(); }
         }
-        if (cfg.light() && TINT) {
-            for (int a : new int[] { R.id.s_prev, R.id.s_next }) {
-                root.setColorStateList(a, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(0x1F000000));
-                root.setInt(a, "setColorFilter", 0xFF14171C);
-            }
-        }
-        if (jump >= 0) root.setDisplayedChild(R.id.w_stack, jump);
         return root;
     }
 
-    static String nLiveText(int n) { return n == 1 ? "1 match pågår" : n + " matcher pågår"; }
-
-    /** Listläget: den första matchen stor, fler pågående som rader under om höjden räcker */
-    static RemoteViews views(Context c, List<Game> games, Cfg cfg, Roster r, Bundle opts) {
+    static RemoteViews single(Context c, List<Game> games, Cfg cfg, Roster r, int size) {
         Theme th = new Theme(cfg.light());
         if (games.isEmpty()) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_scores);
+            RemoteViews v = new RemoteViews(c.getPackageName(), size == COMPACT ? R.layout.widget_compact : R.layout.widget_v2);
             openOnTap(c, v);
             background(v, cfg, 0);
-            v.removeAllViews(R.id.w_more);
-            v.setTextViewText(R.id.w_head, "NHL");
-            v.setTextColor(R.id.w_brand, th.fg);
-            for (int id : new int[] { R.id.w_main, R.id.w_line1, R.id.w_line2, R.id.w_more }) v.setViewVisibility(id, View.GONE);
+            v.setViewVisibility(R.id.w_content, View.GONE);
             v.setViewVisibility(R.id.w_empty, View.VISIBLE);
             v.setTextColor(R.id.w_empty, th.muted);
-            v.setTextViewText(R.id.w_empty, "Inga matcher just nu");
+            v.setTextViewText(R.id.w_empty, "Inga NHL-matcher just nu");
             return v;
         }
         int nLive = 0;
         for (Game x : games) if (x.isLive()) nLive++;
-        RemoteViews v = card(c, games.get(0), cfg, r, 0, 1, false, nLive == 0 ? "Nästa match" : nLiveText(nLive));
+        RemoteViews v = card(c, games.get(0), cfg, r, size, 0, 1, false);
         openOnTap(c, v);
-        int h = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) : 0;
-        int rows = Math.max(0, Math.min(MAX_ROWS, (h - 215) / 48));
-        int shown = 0;
-        for (int i = 1; i < games.size() && shown < rows; i++) {
-            Game x = games.get(i);
-            if (!x.isLive()) continue;
-            RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
-            row.setImageViewBitmap(R.id.r_alogo, logo(c, x.away, cfg.light()));
-            row.setImageViewBitmap(R.id.r_hlogo, logo(c, x.home, cfg.light()));
-            row.setTextViewText(R.id.r_aabbr, x.away);
-            row.setTextViewText(R.id.r_habbr, x.home);
-            row.setTextViewText(R.id.r_ascore, String.valueOf(x.as));
-            row.setTextViewText(R.id.r_hscore, String.valueOf(x.hs));
-            android.text.SpannableStringBuilder cl = sb();
-            add(cl, pillText(x), 0);
-            List<List<Hit>> in = r.inGame(x);
-            if (!in.get(0).isEmpty()) add(cl, "  ●", pal(in.get(0).get(0).pal, cfg.light()));
-            if (!in.get(1).isEmpty()) add(cl, (in.get(0).isEmpty() ? "  " : "") + "●", pal(in.get(1).get(0).pal, cfg.light()));
-            row.setTextViewText(R.id.r_clock, cl);
-            row.setTextColor(R.id.r_clock, th.muted);
-            for (int t : new int[] { R.id.r_aabbr, R.id.r_habbr, R.id.r_ascore, R.id.r_hscore }) row.setTextColor(t, th.fg);
-            if (cfg.light() && TINT) row.setColorStateList(R.id.r_root, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(0x0F000000));
-            v.addView(R.id.w_more, row);
-            shown++;
+        if (size == LARGE) {
+            if (nLive > 1) v.setTextViewText(R.id.w_head, nLive + " LIVE");
+            int shown = 0;
+            v.removeAllViews(R.id.w_more);
+            for (int i = 1; i < games.size() && shown < MAX_ROWS; i++) {
+                Game x = games.get(i);
+                if (!x.isLive()) continue;
+                v.addView(R.id.w_more, row(c, x, cfg, r, th));
+                shown++;
+            }
+            v.setViewVisibility(R.id.w_more, shown > 0 ? View.VISIBLE : View.GONE);
         }
-        v.setViewVisibility(R.id.w_more, shown > 0 ? View.VISIBLE : View.GONE);
         return v;
+    }
+
+    static RemoteViews row(Context c, Game x, Cfg cfg, Roster r, Theme th) {
+        RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
+        row.setImageViewBitmap(R.id.r_alogo, logo(c, x.away, cfg.light()));
+        row.setImageViewBitmap(R.id.r_hlogo, logo(c, x.home, cfg.light()));
+        row.setTextViewText(R.id.r_aabbr, x.away);
+        row.setTextViewText(R.id.r_habbr, x.home);
+        row.setTextViewText(R.id.r_ascore, String.valueOf(x.as));
+        row.setTextViewText(R.id.r_hscore, String.valueOf(x.hs));
+        android.text.SpannableStringBuilder cl = sb();
+        add(cl, pillText(x), 0);
+        List<List<Hit>> in = r.inGame(x);
+        if (!in.get(0).isEmpty()) add(cl, "  ●", pal(in.get(0).get(0).pal, cfg.light()));
+        if (!in.get(1).isEmpty()) add(cl, (in.get(0).isEmpty() ? "  " : "") + "●", pal(in.get(1).get(0).pal, cfg.light()));
+        row.setTextViewText(R.id.r_clock, cl);
+        row.setTextColor(R.id.r_clock, th.muted);
+        for (int t : new int[] { R.id.r_aabbr, R.id.r_habbr, R.id.r_ascore, R.id.r_hscore }) row.setTextColor(t, th.fg);
+        if (TINT) row.setColorStateList(R.id.r_root, "setBackgroundTintList", csl(cfg.light() ? 0x0D000000 : 0x12FFFFFF));
+        return row;
     }
 
     static void openOnTap(Context c, RemoteViews v) {
@@ -644,113 +655,124 @@ public class ScoreWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 4, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
-    /** Ett matchkort. I svepläget (inStack) visar rubriken var i stapeln kortet ligger. */
-    static RemoteViews card(Context c, Game g, Cfg cfg, Roster r, int idx, int total, boolean inStack, String head) {
-        boolean light = cfg.light();
+    /** Ett matchkort i vald storlek. I svepläget (inStack) visar rubriken var i stapeln kortet ligger. */
+    static RemoteViews card(Context c, Game g, Cfg cfg, Roster r, int size, int idx, int total, boolean inStack) {
+        boolean light = cfg.light(), compact = size == COMPACT;
         Theme th = new Theme(light);
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_scores);
-        v.removeAllViews(R.id.w_more);
-        v.setViewVisibility(R.id.w_more, View.GONE);
+        RemoteViews v = new RemoteViews(c.getPackageName(), compact ? R.layout.widget_compact : R.layout.widget_v2);
+        v.setViewVisibility(R.id.w_content, View.VISIBLE);
         v.setViewVisibility(R.id.w_empty, View.GONE);
-        for (int id : new int[] { R.id.w_main, R.id.w_line1, R.id.w_line2 }) v.setViewVisibility(id, View.VISIBLE);
-        if (inStack) v.setOnClickFillInIntent(R.id.w_root, new Intent());
 
-        boolean pre = "pre".equals(g.state);
-        boolean fresh = fresh(g);
-        Hit scorer = fresh || g.last != null ? r.lookup(g.lastTeam, g.lastRaw) : null;
+        boolean pre = "pre".equals(g.state), fresh = fresh(g);
+        Hit scorer = g.last != null ? r.lookup(g.lastTeam, g.lastRaw) : null;
         List<Hit> assistHits = new ArrayList<>();
         for (String a : g.assists) assistHits.add(r.lookup(g.lastTeam, a));
         Hit goalHit = scorer;
         if (goalHit == null) for (Hit h : assistHits) if (h != null) { goalHit = h; break; }
         int goalCol = goalHit != null ? pal(goalHit.pal, light) : (light ? 0xFFEA7A00 : ORANGE);
-
         background(v, cfg, fresh && goalHit != null ? goalCol : 0);
-        v.setTextColor(R.id.w_brand, th.fg);
 
-        // Rubriken till höger: vem som gjorde mål, var i stapeln, eller antal matcher
-        CharSequence hd;
-        if (fresh && goalHit != null) {
-            android.text.SpannableStringBuilder b = sb();
-            add(b, goalHit.mine ? (scorer != null ? "Din spelare gjorde mål" : "Din spelare har assist") : (scorer != null ? "Motståndaren gjorde mål" : "Motståndaren har assist"), goalCol);
-            hd = b;
-        } else if (inStack && total > 1) {
-            android.text.SpannableStringBuilder b = sb();
-            for (int i = 0; i < total; i++) add(b, i == idx ? "━" : " • ", i == idx ? th.fg : th.dim);
-            hd = b;
-        } else hd = head;
-        v.setTextViewText(R.id.w_head, hd);
-        v.setTextColor(R.id.w_head, th.muted);
-        if (inStack && TINT) v.setViewLayoutMargin(R.id.w_head, RemoteViews.MARGIN_END, 74f, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        // Läget som etikett
+        int onColor = light ? 0xFFFFFFFF : 0xFF1A1208;
+        android.text.SpannableStringBuilder chip = sb();
+        if (fresh) { add(chip, "MÅL · " + pillText(g).replace(" · ", " "), 0); pill(v, chip, goalCol, onColor, R.drawable.w_pill_goal); }
+        else if (pre) { add(chip, dayLabel(g.start).toUpperCase(new Locale("sv", "SE")), 0); pill(v, chip, th.chip, th.fg, R.drawable.w_pill_final); }
+        else if ("int".equals(g.state)) {
+            add(chip, compact ? "PAUS" : "PAUS · efter " + (g.period <= 3 ? LiveScore.periodLabel(g.period, g.playoff) : "ÖT"), 0);
+            pill(v, chip, th.chip, th.fg, R.drawable.w_pill_live);
+        } else if ("ot".equals(g.state) || "so".equals(g.state)) {
+            add(chip, "● ", LIVE_RED); add(chip, pillText(g), 0);
+            pill(v, chip, light ? 0x260369A1 : 0x384FC3F7, light ? 0xFF0369A1 : 0xFFBFE8FB, R.drawable.w_pill_ot);
+        } else { add(chip, "● ", LIVE_RED); add(chip, pillText(g), 0); pill(v, chip, th.chip, th.fg, R.drawable.w_pill_live); }
 
+        // Ställningen
+        boolean awayScored = fresh && g.away.equals(g.lastTeam);
         v.setImageViewBitmap(R.id.w_alogo, logo(c, g.away, light));
         v.setImageViewBitmap(R.id.w_hlogo, logo(c, g.home, light));
-        v.setTextViewText(R.id.w_aabbr, g.away);
-        v.setTextViewText(R.id.w_habbr, g.home);
-        v.setTextColor(R.id.w_aabbr, th.fg);
-        v.setTextColor(R.id.w_habbr, th.fg);
-        v.setTextViewText(R.id.w_ascore, pre ? "–" : String.valueOf(g.as));
-        v.setTextViewText(R.id.w_hscore, pre ? "–" : String.valueOf(g.hs));
-        boolean awayScored = fresh && g.away.equals(g.lastTeam);
-        v.setTextColor(R.id.w_ascore, pre ? th.dim : awayScored ? goalCol : th.fg);
-        v.setTextColor(R.id.w_hscore, pre ? th.dim : fresh && !awayScored ? goalCol : th.fg);
-
-        // Pillen i mitten
-        int pillFgOnColor = light ? 0xFFFFFFFF : 0xFF1A1208;
-        if (fresh) pill(v, "MÅL", goalCol, pillFgOnColor, R.drawable.w_pill_goal);
-        else if ("ot".equals(g.state) || "so".equals(g.state)) pill(v, pillText(g), light ? 0x260369A1 : 0x384FC3F7, light ? 0xFF0369A1 : 0xFFBFE8FB, R.drawable.w_pill_ot);
-        else if (pre) pill(v, pillText(g), light ? 0x0F000000 : 0x1FFFFFFF, th.fg, R.drawable.w_pill_final);
-        else pill(v, pillText(g), light ? 0x14000000 : 0x2EFFFFFF, th.fg, R.drawable.w_pill_live);
-        String league = pre ? "NHL · " + dayLabel(g.start)
-            : fresh ? pillText(g)
-            : "int".equals(g.state) ? "efter " + LiveScore.periodLabel(g.period, g.playoff)
-            : inStack && total > 1 ? (idx + 1) + " av " + total : "NHL";
-        v.setTextViewText(R.id.w_league, league);
-        v.setTextColor(R.id.w_league, th.muted);
-
-        // Raderna under
-        String sog = cfg.shots && g.asog >= 0 && g.hsog >= 0 ? "skott " + g.asog + "–" + g.hsog : null;
-        String Sog = sog == null ? null : Character.toUpperCase(sog.charAt(0)) + sog.substring(1);
-        CharSequence mu = cfg.matchup ? players(r, g, light) : null;
-        android.text.SpannableStringBuilder l1 = sb();
-        CharSequence l2;
-        int l1col = th.fg;
-        if (pre) { add(l1, "Nedsläpp " + pillText(g) + " · " + dayLabel(g.start).toLowerCase(Locale.ROOT), 0); l2 = mu != null ? mu : g.venue; }
-        else if (fresh) {
-            add(l1, "MÅL " + g.lastTeam + "! ", goalHit != null && scorer == null ? 0 : goalCol);
-            add(l1, g.last, scorer != null ? goalCol : goalHit != null ? 0 : goalCol);
-            l2 = assistLine(g, assistHits, light, th);
-        } else if ("int".equals(g.state)) {
-            add(l1, "Paus efter " + (g.period <= 3 ? LiveScore.periodLabel(g.period, g.playoff) : "förlängningen"), 0);
-            l2 = mu != null ? mu : Sog;
-        } else if (g.last != null) {
-            add(l1, "Senast: ", 0);
-            add(l1, g.last, scorer != null ? pal(scorer.pal, light) : 0);
-            android.text.SpannableStringBuilder b = sb();
-            add(b, g.lastWhen == null ? "" : g.lastWhen, 0);
-            if (sog != null) add(b, " · " + sog, 0);
-            l2 = b;
-        } else { add(l1, "Inga mål än", 0); l2 = mu != null ? mu : Sog; }
-        v.setTextViewText(R.id.w_line1, l1);
-        v.setTextColor(R.id.w_line1, l1col);
-        v.setTextViewText(R.id.w_line2, l2 == null ? "" : l2);
-        v.setTextColor(R.id.w_line2, th.sub);
-        v.setViewVisibility(R.id.w_line2, l2 == null || l2.length() == 0 ? View.GONE : View.VISIBLE);
-        return v;
-    }
-
-    static CharSequence assistLine(Game g, List<Hit> hits, boolean light, Theme th) {
-        android.text.SpannableStringBuilder b = sb();
-        if (!g.assists.isEmpty()) {
-            add(b, "Assist: ", 0);
-            for (int i = 0; i < g.assists.size(); i++) {
-                if (i > 0) add(b, ", ", 0);
-                Hit h = hits.get(i);
-                add(b, g.assists.get(i), h != null ? pal(h.pal, light) : 0);
+        if (compact) {
+            v.setViewVisibility(R.id.w_time, pre ? View.VISIBLE : View.GONE);
+            if (pre) { v.setTextViewText(R.id.w_time, pillText(g)); v.setTextColor(R.id.w_time, th.fg); }
+            v.setTextViewText(R.id.w_ascore, pre ? g.away : String.valueOf(g.as));
+            v.setTextViewText(R.id.w_hscore, pre ? g.home : String.valueOf(g.hs));
+            for (int id : new int[] { R.id.w_ascore, R.id.w_hscore }) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, pre ? 16 : 34);
+            v.setTextColor(R.id.w_ascore, awayScored ? goalCol : th.fg);
+            v.setTextColor(R.id.w_hscore, fresh && !awayScored ? goalCol : th.fg);
+        } else {
+            v.setTextViewText(R.id.w_aabbr, g.away);
+            v.setTextViewText(R.id.w_habbr, g.home);
+            v.setTextColor(R.id.w_aabbr, th.fg);
+            v.setTextColor(R.id.w_habbr, th.fg);
+            android.text.SpannableStringBuilder sc = sb();
+            if (pre) {
+                add(sc, pillText(g), th.fg);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 44);
+                v.setViewVisibility(R.id.w_sub, View.VISIBLE);
+                v.setTextViewText(R.id.w_sub, "Nedsläpp");
+                v.setTextColor(R.id.w_sub, th.muted);
+            } else {
+                add(sc, String.valueOf(g.as), awayScored ? goalCol : th.fg);
+                add(sc, "  –  ", th.dim, false, 0.5f);
+                add(sc, String.valueOf(g.hs), fresh && !awayScored ? goalCol : th.fg);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 52);
+                v.setViewVisibility(R.id.w_sub, View.GONE);
             }
-            add(b, " · ", 0);
+            v.setTextViewText(R.id.w_score, sc);
+
+            // Rubriken uppe till höger
+            android.text.SpannableStringBuilder hd = sb();
+            if (fresh && goalHit != null) add(hd, goalHit.mine ? "DIN SPELARE" : "MOTSTÅNDAREN", goalCol);
+            else if (inStack && total > 1) for (int i = 0; i < total; i++) add(hd, i == idx ? "━" : " • ", i == idx ? th.fg : th.dim);
+            else add(hd, "NHL", 0);
+            v.setTextViewText(R.id.w_head, hd);
+            v.setTextColor(R.id.w_head, th.muted);
+            if (TINT) v.setColorStateList(R.id.w_footbg, "setBackgroundTintList", csl(fresh && goalHit != null ? 0x2E000000 : th.foot));
         }
-        add(b, g.lastWhen == null ? "" : g.lastWhen, 0);
-        return b;
+
+        // Listen längst ned
+        String sog = cfg.shots && g.asog >= 0 && g.hsog >= 0 ? "skott " + g.asog + "–" + g.hsog : null;
+        CharSequence mu = cfg.matchup ? players(r, g, light, compact ? 1 : 2) : null;
+        android.text.SpannableStringBuilder f = sb();
+        boolean bar = false;
+        if (pre) { if (mu != null) f.append(mu); else add(f, g.venue, th.muted); }
+        else if (fresh) {
+            if (goalHit != null) add(f, "● ", goalCol);
+            add(f, g.last, scorer != null ? goalCol : th.fg, true, 1f);
+            if (!compact && !g.assists.isEmpty()) {
+                add(f, " · ass. ", th.muted);
+                for (int i = 0; i < g.assists.size(); i++) {
+                    if (i > 0) add(f, ", ", th.muted);
+                    Hit h = assistHits.get(i);
+                    add(f, lastName(g.assists.get(i)), h != null ? pal(h.pal, light) : th.sub);
+                }
+            } else if (compact && goalHit != null) add(f, goalHit.mine ? " · din spelare" : " · motståndaren", th.muted);
+        } else if ("int".equals(g.state) && !compact && cfg.shots && g.asog >= 0 && g.hsog >= 0 && g.asog + g.hsog > 0) {
+            bar = true;
+        } else if ("int".equals(g.state) && mu != null) f.append(mu);
+        else if (g.last != null) {
+            add(f, "Senast ", th.muted);
+            add(f, g.last, scorer != null ? pal(scorer.pal, light) : th.fg, true, 1f);
+            if (g.lastShort != null) add(f, " · " + g.lastShort, th.muted);
+            if (sog != null && !compact) add(f, " · " + sog, th.muted);
+        } else {
+            add(f, "Inga mål än", th.fg);
+            if (sog != null) add(f, " · " + sog, th.muted);
+        }
+        if (inStack && total > 1 && compact) add(f, "   " + (idx + 1) + "/" + total, th.dim);
+        if (!compact) {
+            v.setViewVisibility(R.id.w_shots, bar ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.w_foot, bar ? View.GONE : View.VISIBLE);
+            if (bar) {
+                android.text.SpannableStringBuilder sa = sb();
+                add(sa, "Skott  ", th.muted); add(sa, String.valueOf(g.asog), th.fg, true, 1f);
+                v.setTextViewText(R.id.w_sa, sa);
+                v.setTextViewText(R.id.w_sh, String.valueOf(g.hsog));
+                v.setTextColor(R.id.w_sh, th.fg);
+                v.setProgressBar(R.id.w_bar, g.asog + g.hsog, g.asog, false);
+            }
+        }
+        v.setTextViewText(R.id.w_foot, f);
+        v.setTextColor(R.id.w_foot, th.fg);
+        return v;
     }
 
     // ---------- Emblem ----------

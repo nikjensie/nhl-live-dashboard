@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rökglas (v2): mörkt, tätt glas med ljus kant. Genomskinligheten sätts med bildens alfa i ScoreWidget. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:type="linear" android:angle="295"
+        android:startColor="#D63E424E" android:endColor="#E814161D" />
+    <stroke android:width="1dp" android:color="#2EFFFFFF" />
+    <corners android:radius="28dp" />
+</shape>
