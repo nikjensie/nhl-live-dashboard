@@ -611,7 +611,7 @@ public class ScoreWidget extends AppWidgetProvider {
         RemoteViews v = card(c, games.get(0), cfg, r, 0, 1, false, nLive == 0 ? "Nästa match" : nLiveText(nLive));
         openOnTap(c, v);
         int h = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) : 0;
-        int rows = Math.max(0, Math.min(MAX_ROWS, (h - 175) / 42));
+        int rows = Math.max(0, Math.min(MAX_ROWS, (h - 215) / 48));
         int shown = 0;
         for (int i = 1; i < games.size() && shown < rows; i++) {
             Game x = games.get(i);
@@ -680,7 +680,7 @@ public class ScoreWidget extends AppWidgetProvider {
         } else hd = head;
         v.setTextViewText(R.id.w_head, hd);
         v.setTextColor(R.id.w_head, th.muted);
-        if (inStack && TINT) v.setViewLayoutMargin(R.id.w_head, RemoteViews.MARGIN_END, 66f, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        if (inStack && TINT) v.setViewLayoutMargin(R.id.w_head, RemoteViews.MARGIN_END, 74f, android.util.TypedValue.COMPLEX_UNIT_DIP);
 
         v.setImageViewBitmap(R.id.w_alogo, logo(c, g.away, light));
         v.setImageViewBitmap(R.id.w_hlogo, logo(c, g.home, light));
