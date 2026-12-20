@@ -35,6 +35,13 @@ public class RinksidePlugin extends Plugin {
         r.put("blockedMine", Channels.blocked(getContext(), Channels.MINE));
         r.put("blockedOpp", Channels.blocked(getContext(), Channels.OPP));
         r.put("blockedGeneral", Channels.blocked(getContext(), Channels.GENERAL));
+        // Pågående matcher (Live Update). promoted: systemet visar dem i statusraden/Now Bar
+        r.put("live", true);
+        r.put("blockedLive", Channels.blocked(getContext(), Channels.LIVE));
+        if (Build.VERSION.SDK_INT >= 36) {
+            android.app.NotificationManager nm = getContext().getSystemService(android.app.NotificationManager.class);
+            r.put("promoted", nm != null && nm.canPostPromotedNotifications());
+        }
         call.resolve(r);
     }
 
@@ -111,6 +118,7 @@ public class RinksidePlugin extends Plugin {
     @PluginMethod
     public void test(PluginCall call) {
         String kind = call.getString("kind", "mine");
+        if ("live".equals(kind)) { LiveScore.startTest(getContext()); call.resolve(); return; }
         Map<String, String> d = new HashMap<>();
         d.put("kind", kind);
         d.put("tag", "test-" + kind + "-" + System.currentTimeMillis());

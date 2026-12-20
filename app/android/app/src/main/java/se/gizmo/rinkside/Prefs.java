@@ -60,6 +60,21 @@ public final class Prefs {
         return false;
     }
 
+    /**
+     * Ska en pågående match visas i statusraden/Now Bar? Tysta timmar gäller inte (notisen är tyst).
+     * Matcher och lag som bevakas; med "Alla matcher" visas alla.
+     */
+    public static boolean allowsLive(Context c, String game, String[] teams) {
+        JSONObject p = get(c);
+        if (!p.optBoolean("live", true)) return false;
+        JSONArray games = p.optJSONArray("games");
+        if (games != null) for (int i = 0; i < games.length(); i++) if (games.optString(i).equals(game)) return true;
+        JSONArray watch = p.optJSONArray("teams");
+        if (watch == null || watch.length() == 0) return true;
+        for (int i = 0; i < watch.length(); i++) for (String t : teams) if (watch.optString(i).equalsIgnoreCase(t)) return true;
+        return false;
+    }
+
     static int minutes(String hhmm) {
         try {
             String[] s = hhmm.split(":");

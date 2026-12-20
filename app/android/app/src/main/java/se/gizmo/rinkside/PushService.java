@@ -28,6 +28,12 @@ public class PushService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage msg) {
         Map<String, String> d = msg.getData();
         if (d == null || d.isEmpty()) return;
+        if ("live".equals(d.get("kind"))) {
+            // Gamla lägen (telefonen har sovit) hoppas över; nästa minut kommer ett färskt
+            try { if (System.currentTimeMillis() - Long.parseLong(d.getOrDefault("at", "0")) > 5 * 60_000L) return; } catch (NumberFormatException ignored) {}
+            LiveScore.update(this, d);
+            return;
+        }
         show(this, d);
     }
 

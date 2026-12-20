@@ -13,9 +13,13 @@
 import { accessToken, send } from './fcm.js';
 import { buildIndex } from '../../public/marks.js';
 import { diffGames, goalKey, isLive } from './events.js';
+import { periodText, liveData, liveSig } from './live.js';
+
+export { periodText };
 
 const NHL = 'https://api-web.nhle.com/v1';
 const TOPIC = 'goals';
+const TOPIC_LIVE = 'live'; // bara appversioner som kan visa Live Updates prenumererar
 const ROSTER_TTL = 10 * 60_000;
 const MAX_CALLS = 45; // marginal mot gratisplanens 50 anrop per körning
 
@@ -51,18 +55,6 @@ const short = (first, last) => `${(first || '').slice(0, 1)}. ${last || ''}`.tri
 const periodName = (n, type) => (type === 'SO' ? 'straffar' : type === 'OT' ? (n > 4 ? `${n - 3}OT` : 'OT') : `P${n}`);
 const STRENGTH = { pp: 'PP', sh: 'SH', en: 'tom bur' };
 function scoreLine(g, a, h) { return `${g.awayTeam.abbrev} ${a}–${h} ${g.homeTeam.abbrev}`; }
-
-const ORD = ['', 'första', 'andra', 'tredje', 'fjärde', 'femte'];
-/** "3:04 i tredje perioden", "1:12 i förlängningen", "Straffläggning" */
-export function periodText(p, time) {
-  if (p.periodType === 'SO') return 'Straffläggning';
-  const t = String(time || '').replace(/^0(\d)/, '$1');
-  if (p.periodType === 'OT') {
-    const k = (p.number || 4) - 3;
-    return `${t} i ${k > 1 ? `${ORD[k] || `${k}:e`} ` : ''}förlängningen`;
-  }
-  return `${t} i ${ORD[p.number] || `${p.number}:e`} perioden`;
-}
 
 export function goalText(g, x) {
   const p = x.periodDescriptor || { number: x.period };
@@ -226,8 +218,9 @@ export async function runOnce(env, { force = false } = {}) {
   const { next, events } = diffGames(prev, games);
   log.events = events.length;
 
+  let oauth = null;
   if (events.length) {
-    const oauth = await accessToken(env, budget);
+    oauth = await accessToken(env, budget);
     const goalEvents = events.filter((e) => e.type === 'goal');
 
     // Personligt: enheter med ligor/lag, deras trupper och målvakten från play-by-play
@@ -290,6 +283,24 @@ export async function runOnce(env, { force = false } = {}) {
       }
       if (data && budget.left() > 1) { const r = await send(env, oauth, { topic: TOPIC }, data, budget); if (r.ok) log.sent++; }
     }
+  }
+
+  // Pågående matcher till statusraden och Now Bar: en gång per match när något syns ändras.
+  // Går till ämnet; telefonen visar bara matcher och lag som användaren bevakar.
+  for (const g of games) {
+    const cur = next[g.id];
+    if (!cur) continue;
+    const before = prev[g.id]?.l;
+    const sig = liveSig(g);
+    cur.l = before;
+    if (before === sig) continue;
+    if (budget.left() < 3) break;
+    const score = (l) => (l ? l.split('|').slice(1, 3).join('-') : null);
+    try {
+      oauth ||= await accessToken(env, budget);
+      const r = await send(env, oauth, { topic: TOPIC_LIVE }, liveData(g, { fresh: before != null && score(before) !== score(sig) }), budget);
+      if (r.ok) { cur.l = sig; log.live = (log.live || 0) + 1; }
+    } catch (e) { console.log('Live-uppdateringen misslyckades', g.id, e.message); }
   }
 
   if (JSON.stringify(next) !== JSON.stringify(prev)) await kvPut(env, 'games', next, budget);

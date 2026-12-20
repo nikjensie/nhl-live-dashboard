@@ -8,6 +8,7 @@
 
 const WORKER = 'https://rinkside-push.nikjensie.workers.dev';
 const TOPIC = 'goals';
+const TOPIC_LIVE = 'live'; // pågående matcher (Live Update), bara appversioner som kan visa dem
 const C = window.Capacitor;
 const NATIVE = !!C?.isNativePlatform?.() && C.getPlatform?.() === 'android';
 
@@ -15,7 +16,7 @@ const TEAMS = ['ANA', 'BOS', 'BUF', 'CAR', 'CBJ', 'CGY', 'CHI', 'COL', 'DAL', 'D
   'NSH', 'NYI', 'NYR', 'OTT', 'PHI', 'PIT', 'SEA', 'SJS', 'STL', 'TBL', 'TOR', 'UTA', 'VAN', 'VGK', 'WPG', 'WSH'];
 
 export const DEFAULT_PUSH = {
-  enabled: false, mine: true, opp: true, goals: true, periods: true, finals: true,
+  enabled: false, mine: true, opp: true, goals: true, periods: true, finals: true, live: true,
   teams: [], games: [], quiet: { on: false, from: '23:00', to: '07:00', mineThrough: true },
 };
 
@@ -83,6 +84,7 @@ export function initNative({ store, esc }) {
       if (!force && last?.sig === sig && Date.now() - last.at < 24 * 3600_000) return;
       await call('register', { url: WORKER, payload: body });
       await call('subscribe', { topic: TOPIC, on: true });
+      if (info?.live) await call('subscribe', { topic: TOPIC_LIVE, on: prefs.live !== false });
       store.set('rs.pushSent', { sig, at: Date.now() });
     } catch (e) {
       msg = e?.message || String(e);
@@ -108,8 +110,9 @@ export function initNative({ store, esc }) {
     prefs.enabled = false;
     store.set('rs.pushOn', false);
     store.set('rs.push', prefs);
-    call('setPrefs', { prefs: { ...prefs, mine: false, opp: false, goals: false, periods: false, finals: false } }).catch(() => {});
+    call('setPrefs', { prefs: { ...prefs, mine: false, opp: false, goals: false, periods: false, finals: false, live: false } }).catch(() => {});
     call('subscribe', { topic: TOPIC, on: false }).catch(() => {});
+    if (info?.live) call('subscribe', { topic: TOPIC_LIVE, on: false }).catch(() => {});
     try {
       const { token } = await call('token');
       await call('register', { url: WORKER, payload: { ...payload(token), settings: { enabled: false } } });
@@ -146,6 +149,7 @@ export function initNative({ store, esc }) {
         <div class="push-row">${sw('goals', 'Övriga mål', 'Utan ljud')}${chanWarn(info?.blockedGeneral)}<button class="textbtn" data-test="goal">Testa</button></div>
         <div class="push-row">${sw('periods', 'Periodslut', 'Utan ljud')}</div>
         <div class="push-row">${sw('finals', 'Slutresultat', 'Utan ljud')}</div>
+        ${info?.live ? `<div class="push-row">${sw('live', 'Pågående matcher', 'Ställningen i statusraden och Now Bar, för matcherna du bevakar')}<button class="textbtn" data-test="live">Testa</button></div>` : ''}
         <p class="push-note">Mina och motståndarens spelare kommer från lagen du valt i Fantasy-kolumnen. <button class="textbtn" data-a="android">Ljud och vibration i Android</button></p>
       </section>
       <section class="push-sec"><h3>Bevaka</h3>

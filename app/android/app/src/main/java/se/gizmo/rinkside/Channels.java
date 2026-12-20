@@ -19,6 +19,8 @@ public final class Channels {
     public static final String OPP = "rs_opp_v1";
     /** Övriga mål, periodslut och slutresultat. */
     public static final String GENERAL = "rs_general_v1";
+    /** Pågående matchresultat (Live Update / Now Bar), tyst. */
+    public static final String LIVE = "rs_live_v1";
 
     public static final int MINE_COLOR = 0xFFFF8A00;  // orange som i appen
     public static final int OPP_COLOR = 0xFF4FC3F7;   // ljusblå som i appen
@@ -64,6 +66,14 @@ public final class Channels {
         nm.createNotificationChannel(mine);
         nm.createNotificationChannel(opp);
         nm.createNotificationChannel(general);
+
+        // Live Updates får inte ligga i en kanal med lägsta prioritet; ljudet stängs av i stället
+        NotificationChannel live = new NotificationChannel(LIVE, "Pågående matcher", NotificationManager.IMPORTANCE_DEFAULT);
+        live.setDescription("Ställningen i en match som pågår, i statusraden och Now Bar");
+        live.setSound(null, null);
+        live.enableVibration(false);
+        live.setShowBadge(false);
+        nm.createNotificationChannel(live);
     }
 
     /** Är kanalen avstängd i Androids inställningar (eller notiser avstängda för appen)? */
