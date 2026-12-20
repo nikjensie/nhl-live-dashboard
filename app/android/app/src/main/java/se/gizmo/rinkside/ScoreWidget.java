@@ -106,6 +106,7 @@ public class ScoreWidget extends AppWidgetProvider {
         if ((was != 0 && now0 - was < 60_000) || !busy.compareAndSet(was, now0)) { if (pr != null) pr.finish(); return; }
         new Thread(() -> {
             try {
+                refreshStandings(c);
                 List<Game> games = fetch(c);
                 lastFetch = System.currentTimeMillis();
                 JSONArray arr = new JSONArray();
@@ -326,6 +327,27 @@ public class ScoreWidget extends AppWidgetProvider {
             out.add(first);
         }
         return out;
+    }
+
+    /** Säsongsfacit per lag från NHL:s tabell, högst var tredje timme: "TOR" -> "35-27-8-4" (matcher-vinster-förluster-vinster efter förlängning) */
+    static void refreshStandings(Context c) {
+        if (System.currentTimeMillis() - Prefs.sp(c).getLong("wstandAt", 0) < 3 * 3600_000L) return;
+        try {
+            JSONArray st = new JSONObject(get(NHL + "/standings/now")).optJSONArray("standings");
+            JSONObject out = new JSONObject();
+            for (int i = 0; st != null && i < st.length(); i++) {
+                JSONObject t = st.getJSONObject(i);
+                int w = t.optInt("wins"), gp = t.optInt("gamesPlayed");
+                int l = t.optInt("losses") + t.optInt("otLosses");
+                int otw = w - t.optInt("regulationWins");
+                out.put(text(t, "teamAbbrev"), gp + "-" + w + "-" + l + "-" + otw);
+            }
+            Prefs.sp(c).edit().putString("wstand", out.toString()).putLong("wstandAt", System.currentTimeMillis()).apply();
+        } catch (Exception e) { Log.w(TAG, "Tabellen kunde inte hämtas", e); }
+    }
+
+    static JSONObject standings(Context c) {
+        try { return new JSONObject(Prefs.sp(c).getString("wstand", "{}")); } catch (Exception e) { return new JSONObject(); }
     }
 
     /** Har användaren valt lag eller matcher (annars är alla lika bevakade)? */
@@ -703,6 +725,11 @@ public class ScoreWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_habbr, g.home);
             v.setTextColor(R.id.w_aabbr, th.fg);
             v.setTextColor(R.id.w_habbr, th.fg);
+            JSONObject rec = standings(c);
+            v.setTextViewText(R.id.w_arec, rec.optString(g.away, ""));
+            v.setTextViewText(R.id.w_hrec, rec.optString(g.home, ""));
+            v.setTextColor(R.id.w_arec, th.muted);
+            v.setTextColor(R.id.w_hrec, th.muted);
             android.text.SpannableStringBuilder sc = sb();
             if (pre) {
                 add(sc, pillText(g), th.fg);
@@ -723,7 +750,7 @@ public class ScoreWidget extends AppWidgetProvider {
             android.text.SpannableStringBuilder hd = sb();
             if (fresh && goalHit != null) add(hd, goalHit.mine ? "DIN SPELARE" : "MOTSTÅNDAREN", goalCol);
             else if (inStack && total > 1) for (int i = 0; i < total; i++) add(hd, i == idx ? "━" : " • ", i == idx ? th.fg : th.dim);
-            else add(hd, "NHL", 0);
+            else add(hd, g.venue == null || g.venue.isEmpty() ? "NHL" : g.venue.toUpperCase(new Locale("sv", "SE")), 0);
             v.setTextViewText(R.id.w_head, hd);
             v.setTextColor(R.id.w_head, th.muted);
             if (TINT) v.setColorStateList(R.id.w_footbg, "setBackgroundTintList", csl(fresh && goalHit != null ? 0x2E000000 : th.foot));
@@ -734,7 +761,7 @@ public class ScoreWidget extends AppWidgetProvider {
         CharSequence mu = cfg.matchup ? players(r, g, light, 99) : null;
         android.text.SpannableStringBuilder f = sb();
         boolean bar = false;
-        if (pre) { if (mu != null) f.append(mu); else add(f, g.venue, th.muted); }
+        if (pre) { if (mu != null) f.append(mu); else add(f, "Nedsläpp " + pillText(g) + " · " + dayLabel(g.start).toLowerCase(Locale.ROOT), th.muted); }
         else if (fresh) {
             if (goalHit != null) add(f, "● ", goalCol);
             add(f, g.last, scorer != null ? goalCol : th.fg, true, 1f);

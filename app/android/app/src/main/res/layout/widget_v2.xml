@@ -31,10 +31,12 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/w_main" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
             android:minHeight="88dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <LinearLayout android:layout_width="76dp" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical">
+            <LinearLayout android:layout_width="84dp" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical">
                 <ImageView android:id="@+id/w_alogo" android:layout_width="54dp" android:layout_height="54dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
                 <TextView android:id="@+id/w_aabbr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
                     android:letterSpacing="0.03" android:textColor="#F4F5F7" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_arec" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp"
+                    android:maxLines="1" android:fontFeatureSettings="tnum" android:textColor="#A9AFBA" android:textSize="11sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
                 <TextView android:id="@+id/w_score" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
@@ -42,17 +44,19 @@
                 <TextView android:id="@+id/w_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
                     android:textColor="#A9AFBA" android:textSize="12sp" />
             </LinearLayout>
-            <LinearLayout android:layout_width="76dp" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical">
+            <LinearLayout android:layout_width="84dp" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical">
                 <ImageView android:id="@+id/w_hlogo" android:layout_width="54dp" android:layout_height="54dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
                 <TextView android:id="@+id/w_habbr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
                     android:letterSpacing="0.03" android:textColor="#F4F5F7" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_hrec" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp"
+                    android:maxLines="1" android:fontFeatureSettings="tnum" android:textColor="#A9AFBA" android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
         <LinearLayout android:id="@+id/w_footbg" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp"
             android:background="@drawable/w_foot" android:gravity="center_vertical" android:orientation="horizontal"
             android:paddingStart="13dp" android:paddingEnd="13dp">
             <TextView android:id="@+id/w_foot" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:ellipsize="end" android:maxLines="1" android:textColor="#F4F5F7" android:textSize="13.5sp" />
+                android:ellipsize="end" android:gravity="center" android:maxLines="1" android:textColor="#F4F5F7" android:textSize="13.5sp" />
             <LinearLayout android:id="@+id/w_shots" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
                 <TextView android:id="@+id/w_sa" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F4F5F7" android:textSize="13.5sp" />
