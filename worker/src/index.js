@@ -8,12 +8,14 @@
 // HTTP:
 //   POST /register { token, profile, leagues: [{id, team}], settings, version, previous? }
 //   POST /test     { token, kind }    testnotis via FCM till en enhet
+//   GET  /window   matchfönstret för telefonens automatik (JSON); /window.txt svarar on/off
 //   GET  /         status
 
 import { accessToken, send } from './fcm.js';
 import { buildIndex } from '../../public/marks.js';
 import { diffGames, goalKey, isLive } from './events.js';
 import { periodText, liveData, liveSig } from './live.js';
+import { nightWindow } from './window.js';
 
 export { periodText };
 
@@ -304,6 +306,8 @@ export async function runOnce(env, { force = false } = {}) {
   }
 
   if (JSON.stringify(next) !== JSON.stringify(prev)) await kvPut(env, 'games', next, budget);
+  // Sista pågående match tog slut: matchfönstret stängs 30 minuter senare
+  if (prevLive && !anyLive) await kvPut(env, 'lastEnd', Date.now(), budget);
   // Lugn minut under matchtid: passa på att förnya en gammal trupp
   if (anyLive && !events.length) await refreshStale(env, budget, 1);
   log.calls = budget.n;
@@ -361,6 +365,24 @@ async function test(req, env) {
   return json(r, r.ok ? 200 : 502);
 }
 
+async function windowState(env) {
+  const [sched, games, lastEnd] = await Promise.all([
+    fetch(`${NHL}/schedule/now`, { headers: { 'User-Agent': 'Rinkside-push' }, cf: { cacheTtl: 300, cacheEverything: true } })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    env.DB.prepare("SELECT v FROM kv WHERE k = 'games'").first(),
+    env.DB.prepare("SELECT v FROM kv WHERE k = 'lastEnd'").first(),
+  ]);
+  const state = games ? JSON.parse(games.v) : {};
+  const w = nightWindow({
+    now: Date.now(),
+    games: (sched?.gameWeek || []).flatMap((d) => d.games || []),
+    live: Object.values(state).some((p) => isLive(p.s)),
+    lastEnd: lastEnd ? JSON.parse(lastEnd.v) : null,
+  });
+  const iso = (t) => (t ? new Date(t).toISOString() : undefined);
+  return { ...w, from: iso(w.from), until: iso(w.until), schedule: !!sched };
+}
+
 async function status(env) {
   const [d, r, g] = await Promise.all([
     env.DB.prepare('SELECT COUNT(*) AS n FROM devices').first(),
@@ -378,6 +400,11 @@ export default {
       if (req.method === 'POST' && pathname === '/register') return await register(req, env, ctx);
       if (req.method === 'POST' && pathname === '/test') return await test(req, env);
       if (req.method === 'GET' && pathname === '/') return await status(env);
+      if (req.method === 'GET' && pathname === '/window') return json(await windowState(env));
+      if (req.method === 'GET' && pathname === '/window.txt') {
+        const w = await windowState(env);
+        return new Response(w.active ? 'on' : 'off', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      }
       return json({ error: 'Finns inte' }, 404);
     } catch (e) {
       console.log('Fel', e.stack || e.message);

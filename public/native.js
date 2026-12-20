@@ -292,7 +292,11 @@ export function initNative({ store, esc }) {
     open: () => btn.click(),
     enabled: () => !!(prefs.enabled && info?.notifications),
     /** Fantasy-trupperna ändrades: matchup-spelarna till widgeten. */
-    rosters(fantasy) { wplayers = widgetPlayers(fantasy); sendWidget(); },
+    rosters(fantasy) {
+      // null medan trupperna laddas: behåll det widgeten redan har
+      if (!fantasy?.leagues?.length) return;
+      wplayers = widgetPlayers(fantasy); sendWidget();
+    },
     /** Anropas när en inställning ändras i appen (rs.yleagues, rs.push från profilen …). */
     changed(key) {
       if (key === 'rs.yleagues') setTimeout(() => sync(), 500);
