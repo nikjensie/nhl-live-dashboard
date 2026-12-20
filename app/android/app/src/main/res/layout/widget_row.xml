@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- En till pågående match under den stora: emblem, lag, siffra · läget · siffra, lag, emblem -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/r_root"
+    android:layout_width="match_parent"
+    android:layout_height="38dp"
+    android:layout_marginTop="4dp"
+    android:background="@drawable/w_divider"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp">
+    <ImageView android:id="@+id/r_alogo" android:layout_width="22dp" android:layout_height="22dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/r_aabbr" android:layout_width="40dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textColor="#F2F4F7" android:textSize="13sp" android:textStyle="bold" />
+    <TextView android:id="@+id/r_ascore" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F2F4F7" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
+    <TextView android:id="@+id/r_clock" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:textColor="#C3C7CF" android:textSize="12sp" />
+    <TextView android:id="@+id/r_hscore" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F2F4F7" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
+    <TextView android:id="@+id/r_habbr" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:layout_marginEnd="6dp" android:textColor="#F2F4F7" android:textSize="13sp" android:textStyle="bold" />
+    <ImageView android:id="@+id/r_hlogo" android:layout_width="22dp" android:layout_height="22dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+</LinearLayout>

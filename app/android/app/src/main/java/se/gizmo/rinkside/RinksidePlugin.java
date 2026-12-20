@@ -37,6 +37,9 @@ public class RinksidePlugin extends Plugin {
         r.put("blockedGeneral", Channels.blocked(getContext(), Channels.GENERAL));
         // Pågående matcher (Live Update). promoted: systemet visar dem i statusraden/Now Bar
         r.put("live", true);
+        android.appwidget.AppWidgetManager wm = android.appwidget.AppWidgetManager.getInstance(getContext());
+        r.put("widgetPin", wm.isRequestPinAppWidgetSupported());
+        r.put("widgets", ScoreWidget.ids(getContext()).length);
         r.put("blockedLive", Channels.blocked(getContext(), Channels.LIVE));
         if (Build.VERSION.SDK_INT >= 36) {
             android.app.NotificationManager nm = getContext().getSystemService(android.app.NotificationManager.class);
@@ -78,6 +81,8 @@ public class RinksidePlugin extends Plugin {
         String topic = call.getString("topic");
         if (topic == null) { call.reject("topic saknas"); return; }
         boolean on = call.getBoolean("on", true);
+        // Matchwidgeten behöver live-ämnet även när notiserna för pågående matcher är av
+        if (!on && ScoreWidget.TOPIC_LIVE.equals(topic) && ScoreWidget.present(getContext())) { call.resolve(); return; }
         (on ? FirebaseMessaging.getInstance().subscribeToTopic(topic) : FirebaseMessaging.getInstance().unsubscribeFromTopic(topic))
             .addOnCompleteListener(t -> { if (t.isSuccessful()) call.resolve(); else call.reject("Ämnet kunde inte ändras"); });
     }
@@ -158,6 +163,17 @@ public class RinksidePlugin extends Plugin {
         i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
+    }
+
+    /** Be startskärmen att lägga till matchwidgeten (Android frågar användaren). */
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        android.appwidget.AppWidgetManager wm = android.appwidget.AppWidgetManager.getInstance(getContext());
+        boolean ok = wm.isRequestPinAppWidgetSupported()
+            && wm.requestPinAppWidget(new android.content.ComponentName(getContext(), ScoreWidget.class), null, null);
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        call.resolve(r);
     }
 
     @PluginMethod

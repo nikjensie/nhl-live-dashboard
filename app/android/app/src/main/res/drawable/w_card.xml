@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matchwidgetens kort: mörkt och lätt genomskinligt, som sportkortet i designen -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#EB12151B" />
+    <stroke android:width="1dp" android:color="#1AFFFFFF" />
+    <corners android:radius="28dp" />
+</shape>

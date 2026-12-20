@@ -995,6 +995,8 @@ body.native .pushbtn { display: inline-grid; }
 .push-row .switch { margin: 0 auto 0 0; flex: 1; }
 .push-sw .lbl { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .push-sw .lbl small { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.push-row > .lbl { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.push-row > .lbl small { font-size: 11.5px; font-weight: 400; }
 .push-warn { font-style: normal; font-size: 11px; color: var(--sh); white-space: nowrap; }
 .push-note { font-size: 12px !important; color: var(--muted); margin: 6px 0 8px !important; }
 .push-chips { display: flex; flex-wrap: wrap; gap: 6px; }

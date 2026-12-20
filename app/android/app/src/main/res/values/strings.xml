@@ -4,4 +4,5 @@
     <string name="title_activity_main">Rinkside</string>
     <string name="package_name">se.gizmo.rinkside</string>
     <string name="custom_url_scheme">se.gizmo.rinkside</string>
+    <string name="widget_desc">Pågående matcher, eller nästa match när ingen pågår</string>
 </resources>

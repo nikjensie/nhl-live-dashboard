@@ -32,6 +32,7 @@ public class PushService extends FirebaseMessagingService {
             // Gamla lägen (telefonen har sovit) hoppas över; nästa minut kommer ett färskt
             try { if (System.currentTimeMillis() - Long.parseLong(d.getOrDefault("at", "0")) > 5 * 60_000L) return; } catch (NumberFormatException ignored) {}
             LiveScore.update(this, d);
+            ScoreWidget.refreshSoon(this);
             return;
         }
         show(this, d);

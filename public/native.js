@@ -165,6 +165,7 @@ export function initNative({ store, esc }) {
         <div class="push-row">${sw('mineThrough', 'Släpp igenom mina spelare', '', prefs.quiet.mineThrough)}</div>` : ''}
       </section>
       ${msg ? `<p class="pf-msg">${esc(msg)}</p>` : ''}
+      ${info?.widgetPin ? `<section class="push-sec"><h3>Widget</h3><div class="push-row"><span class="lbl">Matchwidget<small>Pågående matcher, annars nästa match – på hemskärmen eller låsskärmen</small></span><button class="textbtn" data-a="widget">${info.widgets ? 'Lägg till en till' : 'Lägg till'}</button></div></section>` : ''}
       <div class="pf-actions"><button class="mu-btn ghost" data-a="update">Sök efter uppdatering</button><button class="mu-btn ghost" data-a="off">Stäng av notiser</button><button class="btn" data-a="close">Klar</button></div>`}
       <p class="push-ver">Rinkside ${esc(info?.versionName || '')}</p>`;
   }
@@ -186,6 +187,7 @@ export function initNative({ store, esc }) {
     if (a === 'off') { disable(); return; }
     if (a === 'android') { call('openSettings', {}); return; }
     if (a === 'update') { call('installUpdate'); return; }
+    if (a === 'widget') { call('pinWidget').then((r) => { if (!r?.ok) { msg = 'Startskärmen kan inte lägga till widgets härifrån. Håll fingret på hemskärmen och välj Widgets › Rinkside.'; render(); } }).catch(() => {}); return; }
     const test = e.target.closest('[data-test]')?.dataset.test;
     if (test) { call('test', { kind: test }); return; }
     const team = e.target.closest('[data-team]')?.dataset.team;
