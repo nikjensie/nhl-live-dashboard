@@ -26,7 +26,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     saved = id ? [{ id: String(id), team: store.get('rs.yteam', null) }] : [];
   }
   const y = {
-    leagues: saved.slice(0, MAX).map((l) => ({ id: String(l.id), team: l.team ?? null, data: null, error: '', rosters: null })),
+    leagues: saved.slice(0, MAX).map((l) => ({ id: String(l.id), team: l.team ?? null, mark: l.mark !== false, data: null, error: '', rosters: null })),
     form: null, // null | 'add' | index som byts
     timer: null,
   };
@@ -47,12 +47,13 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (mode === 'top') y.leagues.forEach((L) => loadTop(L));
     else loadToday();
   }));
-  const persist = () => store.set('rs.yleagues', y.leagues.map(({ id, team }) => ({ id, team })));
+  // mark: färga ligans spelare (mitt lag/motståndaren) i mållistan och på matchkorten. Sparas bara när det är av.
+  const persist = () => store.set('rs.yleagues', y.leagues.map(({ id, team, mark }) => (mark ? { id, team } : { id, team, mark: false })));
 
   const myMatchup = (L) => L.data?.matchups.find((m) => m.teams.some((t) => String(t.id) === String(L.team)));
 
   function emit() {
-    const leagues = y.leagues.map((L, i) => L.rosters && {
+    const leagues = y.leagues.map((L, i) => L.rosters && L.mark && {
       key: `y${L.id}`, name: L.data?.name || `Liga ${L.id}`, me: { players: L.rosters.me }, opp: { players: L.rosters.opp },
     }).filter(Boolean);
     onRosters(leagues.length ? { loggedIn: true, leagues } : null);
@@ -250,6 +251,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
           L.data.matchups.flatMap((m) => m.teams).sort((a, b) => a.name.localeCompare(b.name, 'sv'))
             .map((t) => `<option value="${t.id}" ${String(t.id) === String(L.team) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')
         }</select></label>` : ''}
+        ${L.data && L.team ? `<button type="button" class="yl-chip yl-mark${L.mark ? ' on' : ''}" data-yl-mark="${i}" aria-pressed="${L.mark}" title="Färga mål och assist av spelare i ditt lag och hos motståndaren, i mållistan och på matchkorten"><i class="me"></i><i class="opp"></i>Färga spelare</button>` : ''}
       </div>`;
     if (!L.data) {
       return `<section class="yl-league">${head(`Liga ${L.id}`, L.error ? '' : 'Hämtar…')}
@@ -362,6 +364,15 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (L.team) loadRosters(L);
   });
   el?.addEventListener('click', (e) => {
+    const mk = e.target.closest('[data-yl-mark]');
+    if (mk) {
+      const L = y.leagues[+mk.dataset.ylMark];
+      L.mark = !L.mark;
+      persist();
+      emit();
+      render();
+      return;
+    }
     const v = e.target.closest('[data-yl-view],[data-yl-open]');
     if (v) {
       if (v.dataset.ylView) { topOpt.view = v.dataset.ylView; store.set('rs.ylTop', topOpt); y.leagues.forEach((L) => loadTop(L)); }
@@ -401,11 +412,11 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     let L;
     if (kind === 'add') {
       if (y.leagues.length >= MAX) return;
-      L = { id, team: null, data: null, error: '', rosters: null };
+      L = { id, team: null, mark: true, data: null, error: '', rosters: null };
       y.leagues.push(L);
     } else {
       L = y.leagues[+kind];
-      if (L.id !== id) Object.assign(L, { id, team: null, data: null, error: '', rosters: null });
+      if (L.id !== id) Object.assign(L, { id, team: null, mark: true, data: null, error: '', rosters: null });
     }
     y.form = null;
     persist();
