@@ -277,9 +277,13 @@ img { display: block; }
 }
 .goal.new { border-color: var(--goal); background: linear-gradient(0deg, var(--card), var(--goal-bg)); animation: slidein .5s ease; }
 @keyframes slidein { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
-.goal .gimg { position: relative; width: 44px; height: 44px; grid-row: 1 / 4; }
-.goal .gimg .mug { width: 44px; height: 44px; border-radius: 50%; background: var(--card-2); object-fit: cover; }
-.goal .gimg .tlogo { position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; background: var(--bg); border-radius: 50%; padding: 1px; }
+/* Bildspalten: målgöraren, lagets emblem i samma storlek under, assisterarna i halv storlek längst ned */
+.goal { --gi: 44px; }
+.goal .gimg { width: var(--gi); grid-row: 1 / span 5; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.goal .gimg .mug { width: var(--gi); height: var(--gi); border-radius: 50%; background: var(--card-2); object-fit: cover; }
+.goal .gimg .tlogo { width: var(--gi); height: var(--gi); object-fit: contain; }
+.goal .gimg .amugs { display: flex; flex-wrap: wrap; justify-content: center; width: calc(var(--gi) + 4px); }
+.goal .gimg .amug { width: calc(var(--gi) / 2); height: calc(var(--gi) / 2); border-radius: 50%; background: var(--card-2); object-fit: cover; }
 .goal .meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; flex-wrap: wrap; }
 .goal .meta .wall { color: var(--text); font-variant-numeric: tabular-nums; }
 .goal .meta .sep { color: var(--dim); }
@@ -1104,8 +1108,7 @@ body.native .pushbtn { display: inline-grid; }
 :root[data-size="compact"] .g-pre b { font-size: 17px; }
 :root[data-size="compact"] .goals { gap: 6px; }
 :root[data-size="compact"] .goal { grid-template-columns: 34px 1fr; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; }
-:root[data-size="compact"] .goal .gimg, :root[data-size="compact"] .goal .gimg .mug { width: 34px; height: 34px; }
-:root[data-size="compact"] .goal .gimg .tlogo { width: 18px; height: 18px; right: -5px; }
+:root[data-size="compact"] .goal { --gi: 34px; }
 :root[data-size="compact"] .goal .meta { font-size: 10.5px; }
 :root[data-size="compact"] .goal .scorer { font-size: 13.5px; }
 :root[data-size="compact"] .goal .scorer .tot { font-size: 12px; }
@@ -1162,8 +1165,7 @@ body.native .pushbtn { display: inline-grid; }
 :root[data-size="large"] .game.pre:not(.goal-flash) .g-pre { padding: 3px 16px 11px; }
 :root[data-size="large"] .goals { gap: 10px; }
 :root[data-size="large"] .goal { grid-template-columns: 54px 1fr; gap: 5px 14px; padding: 14px 15px; border-radius: 14px; }
-:root[data-size="large"] .goal .gimg, :root[data-size="large"] .goal .gimg .mug { width: 54px; height: 54px; }
-:root[data-size="large"] .goal .gimg .tlogo { width: 26px; height: 26px; }
+:root[data-size="large"] .goal { --gi: 54px; }
 :root[data-size="large"] .goal .meta { font-size: 13px; }
 :root[data-size="large"] .goal .scorer { font-size: 18px; }
 :root[data-size="large"] .goal .scorer .tot { font-size: 15px; }

@@ -418,6 +418,14 @@ function goalWallTime(g) {
   return { ms: 0, label: '', exact: false };
 }
 
+/** Assisterarnas bilder: samma adress som målgörarens (säsong och lag), med deras spelar-ID. */
+function assistMugs(g) {
+  if (!g.mugshot || !/\/\d+\.png$/.test(g.mugshot)) return '';
+  const imgs = g.assists.filter((a) => a.playerId)
+    .map((a) => `<img class="amug" src="${esc(g.mugshot.replace(/\/\d+\.png$/, `/${a.playerId}.png`))}" alt="" title="${esc(a.name)}" loading="lazy" onerror="this.remove()">`);
+  return imgs.length ? `<div class="amugs">${imgs.join('')}</div>` : '';
+}
+
 function renderGoals() {
   if (!state.scores) return;
   const logos = {};
@@ -459,6 +467,7 @@ function renderGoals() {
         <div class="gimg">
           ${g.mugshot ? `<img class="mug" src="${esc(g.mugshot)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="mug"></div>'}
           <img class="tlogo" src="${esc(darkLogo(logos[g.team]))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+          ${assistMugs(g)}
         </div>
         <div class="meta">
           <span class="wall" title="${g.wallTime ? 'Klockslag då målet gjordes' : g.wall.exact ? 'Tid då målet dök upp här' : 'Uppskattad tid'}">${esc(g.wall.label)}</span><span class="sep">·</span>
