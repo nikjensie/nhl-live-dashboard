@@ -70,7 +70,8 @@ export function initNative({ store, esc }) {
     const leagues = (store.get('rs.yleagues', []) || []).filter((l) => l && l.id).map((l) => ({ id: String(l.id), team: l.team == null ? null : String(l.team) }));
     const { mine, opp, goals, periods, finals, teams, games: g, quiet } = prefs;
     return { token, profile: profile?.name || null, platform: 'android', version: info?.versionCode || 0, leagues,
-      settings: { enabled: prefs.enabled, mine, opp, goals, periods, finals, teams, games: g, quiet } };
+      // live: ändras den (eller blir appen kapabel) registreras telefonen om och ämnet "live" följs/släpps
+      settings: { enabled: prefs.enabled, mine, opp, goals, periods, finals, teams, games: g, quiet, live: !!info?.live && prefs.live !== false } };
   }
 
   /** Registrera om något ändrats, eller om det gått ett dygn sedan sist. */

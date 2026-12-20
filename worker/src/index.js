@@ -319,7 +319,7 @@ function cleanSettings(s) {
   s = s && typeof s === 'object' ? s : {};
   const b = (v, d = true) => (typeof v === 'boolean' ? v : d);
   return {
-    enabled: b(s.enabled), mine: b(s.mine), opp: b(s.opp), goals: b(s.goals), periods: b(s.periods), finals: b(s.finals),
+    enabled: b(s.enabled), mine: b(s.mine), opp: b(s.opp), goals: b(s.goals), periods: b(s.periods), finals: b(s.finals), live: b(s.live, false),
     teams: (Array.isArray(s.teams) ? s.teams : []).filter((t) => /^[A-Z]{2,4}$/.test(t)).slice(0, 32),
     games: (Array.isArray(s.games) ? s.games : []).map(String).filter((g) => /^\d{6,12}$/.test(g)).slice(-30),
   };
