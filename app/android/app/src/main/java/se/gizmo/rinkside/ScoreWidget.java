@@ -79,10 +79,12 @@ public class ScoreWidget extends AppWidgetProvider {
     public void onReceive(Context c, Intent i) {
         if (ACTION_REFRESH.equals(i.getAction())) { refresh(c, true, goAsync()); return; }
         if (ACTION_NAV.equals(i.getAction())) {
+            // Kortet som visas sparas per widget och hela widgeten ritas om (fungerar med storleksvarianterna)
             int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-            RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_stack);
-            if (i.getBooleanExtra("next", true)) rv.showNext(R.id.w_stack); else rv.showPrevious(R.id.w_stack);
-            if (id != -1) AppWidgetManager.getInstance(c).partiallyUpdateAppWidget(id, rv);
+            android.content.SharedPreferences sp = Prefs.sp(c);
+            sp.edit().putInt("wnav" + id, sp.getInt("wnav" + id, 0) + (i.getBooleanExtra("next", true) ? 1 : -1)).apply();
+            PendingResult pr = goAsync();
+            new Thread(() -> { try { renderCached(c); } finally { pr.finish(); } }).start();
             return;
         }
         super.onReceive(c, i);
@@ -591,12 +593,12 @@ public class ScoreWidget extends AppWidgetProvider {
     static RemoteViews build(Context c, List<Game> games, Cfg cfg, Roster r, int size, int widgetId) {
         List<Game> live = new ArrayList<>();
         for (Game g : games) if (g.isLive()) live.add(g);
-        if (cfg.swipe && TINT && live.size() > 1 && size != LARGE) return stackViews(c, live, cfg, r, size);
+        if (cfg.swipe && TINT && live.size() > 1 && size != LARGE) return stackViews(c, live, cfg, r, size, widgetId);
         return single(c, games, cfg, r, size);
     }
 
     /** Svepläget: en kortstapel med en pågående match per kort */
-    static RemoteViews stackViews(Context c, List<Game> live, Cfg cfg, Roster r, int size) {
+    static RemoteViews stackViews(Context c, List<Game> live, Cfg cfg, Roster r, int size, int widgetId) {
         RemoteViews root = new RemoteViews(c.getPackageName(), R.layout.widget_stack);
         RemoteViews.RemoteCollectionItems.Builder b = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
         int jump = -1;
@@ -615,9 +617,17 @@ public class ScoreWidget extends AppWidgetProvider {
         root.setEmptyView(R.id.w_stack, R.id.s_empty);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         root.setPendingIntentTemplate(R.id.w_stack, PendingIntent.getActivity(c, 5, open, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        int n = live.size(), shown = Math.floorMod(Prefs.sp(c).getInt("wnav" + widgetId, 0), n);
         if (jump >= 0) {
-            root.setDisplayedChild(R.id.w_stack, jump);
-            if (size == MEDIUM) { Game g = live.get(jump); Prefs.sp(c).edit().putString("wjump", g.id + ":" + g.as + "-" + g.hs).apply(); }
+            shown = jump;
+            if (size == MEDIUM) { Game g = live.get(jump); Prefs.sp(c).edit().putString("wjump", g.id + ":" + g.as + "-" + g.hs).putInt("wnav" + widgetId, jump).apply(); }
+        }
+        root.setDisplayedChild(R.id.w_stack, shown);
+        for (int k = 0; k < 2; k++) {
+            Intent nav = new Intent(c, ScoreWidget.class).setAction(ACTION_NAV)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId).putExtra("next", k == 1);
+            root.setOnClickPendingIntent(k == 1 ? R.id.s_next : R.id.s_prev,
+                PendingIntent.getBroadcast(c, widgetId * 2 + k, nav, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         return root;
     }
@@ -752,6 +762,10 @@ public class ScoreWidget extends AppWidgetProvider {
             else if (inStack && total > 1) for (int i = 0; i < total; i++) add(hd, i == idx ? "━" : " • ", i == idx ? th.fg : th.dim);
             else add(hd, g.venue == null || g.venue.isEmpty() ? "NHL" : g.venue.toUpperCase(new Locale("sv", "SE")), 0);
             v.setTextViewText(R.id.w_head, hd);
+            if (inStack) {
+                v.setViewVisibility(R.id.w_icon, View.GONE);
+                v.setViewLayoutMargin(R.id.w_head, RemoteViews.MARGIN_END, 80, android.util.TypedValue.COMPLEX_UNIT_DIP);
+            }
             v.setTextColor(R.id.w_head, th.muted);
             if (TINT) v.setColorStateList(R.id.w_footbg, "setBackgroundTintList", csl(fresh && goalHit != null ? 0x2E000000 : th.foot));
         }

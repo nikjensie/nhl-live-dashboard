@@ -124,11 +124,13 @@ public final class LiveScore {
         PendingIntent pi = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, Channels.LIVE)
             .setSmallIcon(R.drawable.ic_stat_rinkside)
-            .setLargeIcon(tile(lead))
+            .setLargeIcon(badge(c, lead, 14))
             .setContentTitle(title)
             .setContentText(text)
             .setSubText("NHL")
-            .setStyle(progress(d, period, rem, playoff, done, away, home))
+            .setStyle(progress(d, period, rem, playoff, done, away, home)
+                .setProgressStartIcon(IconCompat.createWithBitmap(badge(c, away, 0)))
+                .setProgressEndIcon(IconCompat.createWithBitmap(badge(c, home, 0))))
             .setContentIntent(pi)
             .setColor(Channels.MINE_COLOR)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -177,6 +179,16 @@ public final class LiveScore {
             .setProgressPoints(pts)
             .setProgress(now)
             .setProgressTrackerIcon(IconCompat.createWithBitmap(puck()));
+    }
+
+    /** Klubbens riktiga emblem (NHL:s variant för mörk eller ljus bakgrund efter systemets tema), med luft runt så att det inte beskärs i den runda ikonen. Faller tillbaka på rutan med förkortningen. */
+    static Bitmap badge(Context c, String team, int pad) {
+        boolean night = (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        Bitmap logo = ScoreWidget.logo(c, team, !night);
+        int s = 144;
+        Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        new Canvas(bm).drawBitmap(logo, null, new android.graphics.RectF(pad, pad, s - pad, s - pad), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return bm;
     }
 
     /** Rundad ruta i lagets färg med förkortningen, som stor ikon. */
@@ -242,7 +254,8 @@ public final class LiveScore {
                 d.put("state", s[0]); d.put("as", s[1]); d.put("hs", s[2]); d.put("period", s[3]); d.put("rem", s[4]);
                 d.put("goals", s[5]); d.put("fresh", s[6]); d.put("outcome", "OT");
                 if (s[7] != null) { d.put("last", s[7]); d.put("lastTeam", s[8]); d.put("lastWhen", s[9]); }
-                update(c, d);
+                // Emblemen kan behöva hämtas: inte på huvudtråden
+                new Thread(() -> update(c, d)).start();
             }, i * 10_000L);
         }
     }

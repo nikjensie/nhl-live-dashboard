@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Svepläget: pågående matcher som en kortstapel (svep upp/ned), pilar uppe till höger som reserv -->
+<!-- Bläddringsläget: pågående matcher ett kort i taget, centrerat, med pilar uppe till höger -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/s_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <StackView
+    <AdapterViewFlipper
         android:id="@+id/w_stack"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:inAnimation="@android:animator/fade_in"
+        android:outAnimation="@android:animator/fade_out"
         android:loopViews="true" />
     <TextView
         android:id="@+id/s_empty"
@@ -20,24 +22,27 @@
         android:textSize="14sp" />
     <LinearLayout
         android:id="@+id/s_arrows"
-        android:visibility="gone"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="18dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/s_prev"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:rotation="-90"
+            android:scaleType="center"
             android:background="@drawable/w_arrow_bg"
             android:contentDescription="Föregående match"
             android:src="@drawable/w_up" />
         <ImageButton
             android:id="@+id/s_next"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:rotation="-90"
+            android:scaleType="center"
             android:layout_marginStart="6dp"
             android:background="@drawable/w_arrow_bg"
             android:contentDescription="Nästa match"
