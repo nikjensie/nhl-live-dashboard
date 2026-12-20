@@ -1336,7 +1336,7 @@ const yl = !FANTASY && !DEMO ? initYLeague({
   store, esc,
   onNotice: (m) => notice(m, 9000),
   getDate: () => state.date, // vald dag i kalendern (null = i dag)
-  onRosters(r) { state.ylea = r; rebuildMarks(); if (state.scores) renderAll(); },
+  onRosters(r) { state.ylea = r; rebuildMarks(); if (state.scores) renderAll(); native?.rosters(r); },
 }) : null;
 yl?.start();
 if (matchup.openOnStart && MATCHUP) setView('matchup');

@@ -5,7 +5,7 @@
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/w_card"
+    android:background="@drawable/w_glass"
     android:padding="14dp">
 
     <LinearLayout
@@ -24,8 +24,10 @@
                 android:layout_height="14dp"
                 android:src="@drawable/ic_stat_rinkside"
                 android:tint="#FF8A00"
+                android:id="@+id/w_icon"
                 android:importantForAccessibility="no" />
             <TextView
+                android:id="@+id/w_brand"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"

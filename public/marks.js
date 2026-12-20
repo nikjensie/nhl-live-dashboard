@@ -8,7 +8,7 @@ const ABBR = {
 };
 export const nhlAbbr = (a) => { const u = String(a || '').toUpperCase(); return ABBR[u] || u; };
 
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
 
 /** "Luke Hughes" | "L. Hughes" | "Hughes" -> { init: 'l' | '', last: 'hughes' } */
 export function splitName(name) {

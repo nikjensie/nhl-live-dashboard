@@ -40,6 +40,7 @@ public class RinksidePlugin extends Plugin {
         android.appwidget.AppWidgetManager wm = android.appwidget.AppWidgetManager.getInstance(getContext());
         r.put("widgetPin", wm.isRequestPinAppWidgetSupported());
         r.put("widgets", ScoreWidget.ids(getContext()).length);
+        r.put("widget", 2); // widgetinställningar och matchup-färger
         r.put("blockedLive", Channels.blocked(getContext(), Channels.LIVE));
         if (Build.VERSION.SDK_INT >= 36) {
             android.app.NotificationManager nm = getContext().getSystemService(android.app.NotificationManager.class);
@@ -162,6 +163,20 @@ public class RinksidePlugin extends Plugin {
             : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
         i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** Widgetens utseende och matchup-spelarna (från appens Fantasy-kolumn): ritas om direkt. */
+    @PluginMethod
+    public void setWidget(PluginCall call) {
+        android.content.SharedPreferences.Editor e = Prefs.sp(getContext()).edit();
+        JSObject cfg = call.getObject("cfg");
+        if (cfg != null) e.putString("wcfg", cfg.toString());
+        com.getcapacitor.JSArray players = call.getArray("players");
+        if (players != null) e.putString("wplayers", players.toString());
+        e.apply();
+        android.content.Context c = getContext().getApplicationContext();
+        if (ScoreWidget.present(c)) new Thread(() -> ScoreWidget.renderCached(c)).start();
         call.resolve();
     }
 

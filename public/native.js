@@ -1,3 +1,6 @@
+import { splitName, nhlAbbr } from './marks.js';
+import { DEFAULT_COLORS } from './palette.js';
+
 // Android-appen (Capacitor): notisinställningar, registrering hos notisservern (Cloudflare Worker)
 // och appuppdateringar. Gör ingenting i en vanlig webbläsare.
 //
@@ -22,6 +25,26 @@ export const DEFAULT_PUSH = {
 
 const call = (method, args = {}) => C.nativePromise('Rinkside', method, args);
 
+// Matchwidgeten: utseende och vad den visar (per telefon)
+export const DEFAULT_WIDGET = { look: 'glas', clear: 40, matchup: true, first: true, shots: true, swipe: true };
+const LOOKS = [['glas', 'Glas'], ['mork', 'Mörk'], ['ljus', 'Ljus']];
+
+/** Matchup-spelarna till widgeten: lag, initial och efternamn (som i marks.js), sida och ligans färg. */
+export function widgetPlayers(fantasy) {
+  const out = [];
+  for (const l of fantasy?.leagues || []) {
+    for (const side of ['me', 'opp']) {
+      const color = l.colors?.[side] || DEFAULT_COLORS[side];
+      for (const p of l[side]?.players || []) {
+        const { init, last } = splitName(p.first && p.last ? `${p.first} ${p.last}` : p.name);
+        if (!last) continue;
+        out.push({ t: nhlAbbr(p.team), i: init, l: last, s: side, c: color, n: p.name });
+      }
+    }
+  }
+  return out;
+}
+
 export function initNative({ store, esc }) {
   if (!NATIVE) return null;
   document.body.classList.add('native');
@@ -40,6 +63,9 @@ export function initNative({ store, esc }) {
   let info = null;
   let msg = '';
   let games = null; // dagens matcher för valet av matcher
+  let wcfg = { ...DEFAULT_WIDGET, ...(store.get('rs.widget', null) || {}) };
+  let wplayers = null;
+  const sendWidget = () => { if (info?.widget) call('setWidget', { cfg: wcfg, ...(wplayers ? { players: wplayers } : {}) }).catch(() => {}); };
 
   // Knapp i toppen (klocka) och dialogen
   const btn = document.createElement('button');
@@ -137,12 +163,31 @@ export function initNative({ store, esc }) {
     <span class="track" aria-hidden="true"><span class="knob"></span></span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const timeFmt = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' });
 
+  const wsw = (key, label, sub) => `<label class="switch push-sw"><input type="checkbox" role="switch" data-w="${key}" ${wcfg[key] ? 'checked' : ''}>
+    <span class="track" aria-hidden="true"><span class="knob"></span></span><span class="lbl">${label}<small>${sub}</small></span></label>`;
+
+  function widgetSec() {
+    if (!info?.widgetPin && !info?.widgets) return '';
+    const add = info.widgetPin ? `<button class="textbtn" data-a="widget">${info.widgets ? 'Lägg till en till' : 'Lägg till'}</button>` : '';
+    if (!info.widget) return `<section class="push-sec"><h3>Widget</h3><div class="push-row"><span class="lbl">Matchwidget<small>Pågående matcher, annars nästa match – på hemskärmen eller låsskärmen</small></span>${add}</div></section>`;
+    return `<section class="push-sec"><h3>Widget</h3>
+      <div class="push-row"><span class="lbl">Matchwidget<small>Pågående matcher, annars nästa match – på hemskärmen eller låsskärmen</small></span>${add}</div>
+      <div class="w-seg" role="radiogroup" aria-label="Utseende">${LOOKS.map(([k, n]) => `<button type="button" role="radio" aria-checked="${wcfg.look === k}" class="${wcfg.look === k ? 'on' : ''}" data-wlook="${k}">${n}</button>`).join('')}</div>
+      <label class="w-range">Genomskinlighet <span>${wcfg.clear} %</span><input type="range" min="0" max="100" step="5" value="${wcfg.clear}" data-wclear></label>
+      <div class="push-row">${wsw('matchup', 'Färga efter min matchup', 'Mål och spelare från din matchup i ligans färger; kortet tonas en stund vid deras mål')}</div>
+      <div class="push-row">${wsw('first', 'Matchup-matcher först', 'Matchen med flest av dina och motståndarens spelare visas först')}</div>
+      <div class="push-row">${wsw('shots', 'Skott', 'Skottstatistik på andra raden')}</div>
+      <div class="push-row">${wsw('swipe', 'Svep mellan matcher', 'Flera pågående matcher som en kortstapel – svep upp eller ned. Av: rader under')}</div>
+    </section>`;
+  }
+
   function render() {
     const allTeams = !prefs.teams.length;
     const blocked = info && !info.notifications;
     const chanWarn = (b) => (b ? ' <em class="push-warn">avstängd i Android</em>' : '');
     dlg.innerHTML = `<h2>Notiser</h2>
       ${!prefs.enabled || blocked ? `<p>Få en notis när dina spelare gör mål, när motståndarens spelare är inblandade och när matcher tar slut – även när appen är stängd.</p>
+        ${widgetSec()}
         <div class="pf-actions"><button class="btn" data-a="enable">${blocked && prefs.enabled ? 'Slå på i Android' : 'Slå på notiser'}</button><button class="mu-btn ghost" data-a="close">Stäng</button></div>`
       : `<section class="push-sec"><h3>Kanaler</h3>
         <div class="push-row">${sw('mine', 'Mina spelare', 'Mål/assist av din spelare eller mål på din målvakt – målhorn')}${chanWarn(info?.blockedMine)}<button class="textbtn" data-test="mine">Testa</button></div>
@@ -165,7 +210,7 @@ export function initNative({ store, esc }) {
         <div class="push-row">${sw('mineThrough', 'Släpp igenom mina spelare', '', prefs.quiet.mineThrough)}</div>` : ''}
       </section>
       ${msg ? `<p class="pf-msg">${esc(msg)}</p>` : ''}
-      ${info?.widgetPin ? `<section class="push-sec"><h3>Widget</h3><div class="push-row"><span class="lbl">Matchwidget<small>Pågående matcher, annars nästa match – på hemskärmen eller låsskärmen</small></span><button class="textbtn" data-a="widget">${info.widgets ? 'Lägg till en till' : 'Lägg till'}</button></div></section>` : ''}
+      ${widgetSec()}
       <div class="pf-actions"><button class="mu-btn ghost" data-a="update">Sök efter uppdatering</button><button class="mu-btn ghost" data-a="off">Stäng av notiser</button><button class="btn" data-a="close">Klar</button></div>`}
       <p class="push-ver">Rinkside ${esc(info?.versionName || '')}</p>`;
   }
@@ -188,6 +233,8 @@ export function initNative({ store, esc }) {
     if (a === 'android') { call('openSettings', {}); return; }
     if (a === 'update') { call('installUpdate'); return; }
     if (a === 'widget') { call('pinWidget').then((r) => { if (!r?.ok) { msg = 'Startskärmen kan inte lägga till widgets härifrån. Håll fingret på hemskärmen och välj Widgets › Rinkside.'; render(); } }).catch(() => {}); return; }
+    const look = e.target.closest('[data-wlook]')?.dataset.wlook;
+    if (look) { wcfg.look = look; saveWidget(); render(); return; }
     const test = e.target.closest('[data-test]')?.dataset.test;
     if (test) { call('test', { kind: test }); return; }
     const team = e.target.closest('[data-team]')?.dataset.team;
@@ -203,7 +250,18 @@ export function initNative({ store, esc }) {
     }
   });
 
+  const saveWidget = () => { store.set('rs.widget', wcfg); sendWidget(); };
+  dlg.addEventListener('input', (e) => {
+    if (e.target.dataset.wclear == null) return;
+    wcfg.clear = Number(e.target.value);
+    const lbl = e.target.parentElement.querySelector('span');
+    if (lbl) lbl.textContent = `${wcfg.clear} %`;
+  });
+
   dlg.addEventListener('change', (e) => {
+    if (e.target.dataset.wclear != null) { saveWidget(); return; }
+    const w = e.target.dataset.w;
+    if (w) { wcfg[w] = e.target.checked; saveWidget(); return; }
     const k = e.target.dataset.p;
     const q = e.target.dataset.q;
     if (q) { prefs.quiet[q] = e.target.value; save(); return; }
@@ -224,6 +282,7 @@ export function initNative({ store, esc }) {
   (async () => {
     info = await call('info').catch(() => null);
     paintBtn();
+    sendWidget();
     if (prefs.enabled) { call('setPrefs', { prefs }).catch(() => {}); sync(); }
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
@@ -232,6 +291,8 @@ export function initNative({ store, esc }) {
     /** Öppna notisinställningarna (från inställningsmenyn). */
     open: () => btn.click(),
     enabled: () => !!(prefs.enabled && info?.notifications),
+    /** Fantasy-trupperna ändrades: matchup-spelarna till widgeten. */
+    rosters(fantasy) { wplayers = widgetPlayers(fantasy); sendWidget(); },
     /** Anropas när en inställning ändras i appen (rs.yleagues, rs.push från profilen …). */
     changed(key) {
       if (key === 'rs.yleagues') setTimeout(() => sync(), 500);

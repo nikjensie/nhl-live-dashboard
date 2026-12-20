@@ -997,6 +997,12 @@ body.native .pushbtn { display: inline-grid; }
 .push-sw .lbl small { font-size: 11.5px; color: var(--muted); font-weight: 400; }
 .push-row > .lbl { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .push-row > .lbl small { font-size: 11.5px; font-weight: 400; }
+.w-seg { display: flex; gap: 4px; padding: 4px; margin: 6px 0 4px; border-radius: 12px; background: var(--panel-2, rgba(127,127,127,.12)); }
+.w-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.w-seg button.on { background: var(--accent); color: #fff; }
+.w-range { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin: 6px 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.w-range span { font-weight: 500; }
+.w-range input { flex-basis: 100%; accent-color: var(--accent); height: 36px; margin: 0; }
 .push-warn { font-style: normal; font-size: 11px; color: var(--sh); white-space: nowrap; }
 .push-note { font-size: 12px !important; color: var(--muted); margin: 6px 0 8px !important; }
 .push-chips { display: flex; flex-wrap: wrap; gap: 6px; }
