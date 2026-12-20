@@ -448,7 +448,7 @@ public class ScoreWidget extends AppWidgetProvider {
         Theme(boolean light) {
             fg = light ? 0xFF14171C : 0xFFF4F5F7; sub = light ? 0xFF3F4650 : 0xFFD5D9E0;
             muted = light ? 0xFF59606C : 0xFFA9AFBA; dim = light ? 0xFF9AA0AA : 0xFF6E7583;
-            chip = light ? 0x14000000 : 0x1EFFFFFF; foot = light ? 0x0D000000 : 0x12FFFFFF;
+            chip = light ? 0x14000000 : 0x1EFFFFFF; foot = light ? 0x0F000000 : 0x17FFFFFF;
         }
     }
 
@@ -554,8 +554,8 @@ public class ScoreWidget extends AppWidgetProvider {
                 if (TINT) {
                     java.util.Map<android.util.SizeF, RemoteViews> map = new java.util.HashMap<>();
                     map.put(new android.util.SizeF(160f, 60f), build(c, games, cfg, r, COMPACT, id));
-                    map.put(new android.util.SizeF(160f, 150f), build(c, games, cfg, r, MEDIUM, id));
-                    map.put(new android.util.SizeF(160f, 270f), build(c, games, cfg, r, LARGE, id));
+                    map.put(new android.util.SizeF(160f, 185f), build(c, games, cfg, r, MEDIUM, id));
+                    map.put(new android.util.SizeF(160f, 290f), build(c, games, cfg, r, LARGE, id));
                     v = new RemoteViews(map);
                 } else v = build(c, games, cfg, r, MEDIUM, id);
                 m.updateAppWidget(id, v);
@@ -694,7 +694,7 @@ public class ScoreWidget extends AppWidgetProvider {
             if (pre) { v.setTextViewText(R.id.w_time, pillText(g)); v.setTextColor(R.id.w_time, th.fg); }
             v.setTextViewText(R.id.w_ascore, pre ? g.away : String.valueOf(g.as));
             v.setTextViewText(R.id.w_hscore, pre ? g.home : String.valueOf(g.hs));
-            for (int id : new int[] { R.id.w_ascore, R.id.w_hscore }) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, pre ? 16 : 34);
+            for (int id : new int[] { R.id.w_ascore, R.id.w_hscore }) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, pre ? 17 : 40);
             v.setTextColor(R.id.w_ascore, awayScored ? goalCol : th.fg);
             v.setTextColor(R.id.w_hscore, fresh && !awayScored ? goalCol : th.fg);
         } else {
