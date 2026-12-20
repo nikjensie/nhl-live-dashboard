@@ -730,7 +730,7 @@ public class ScoreWidget extends AppWidgetProvider {
 
         // Listen längst ned
         String sog = cfg.shots && g.asog >= 0 && g.hsog >= 0 ? "skott " + g.asog + "–" + g.hsog : null;
-        CharSequence mu = cfg.matchup ? players(r, g, light, compact ? 1 : 2) : null;
+        CharSequence mu = cfg.matchup ? players(r, g, light, 99) : null;
         android.text.SpannableStringBuilder f = sb();
         boolean bar = false;
         if (pre) { if (mu != null) f.append(mu); else add(f, g.venue, th.muted); }
