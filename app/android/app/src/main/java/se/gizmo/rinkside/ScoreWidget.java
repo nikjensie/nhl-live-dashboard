@@ -617,8 +617,8 @@ public class ScoreWidget extends AppWidgetProvider {
             Game x = games.get(i);
             if (!x.isLive()) continue;
             RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
-            row.setImageViewBitmap(R.id.r_alogo, logo(c, x.away));
-            row.setImageViewBitmap(R.id.r_hlogo, logo(c, x.home));
+            row.setImageViewBitmap(R.id.r_alogo, logo(c, x.away, cfg.light()));
+            row.setImageViewBitmap(R.id.r_hlogo, logo(c, x.home, cfg.light()));
             row.setTextViewText(R.id.r_aabbr, x.away);
             row.setTextViewText(R.id.r_habbr, x.home);
             row.setTextViewText(R.id.r_ascore, String.valueOf(x.as));
@@ -682,8 +682,8 @@ public class ScoreWidget extends AppWidgetProvider {
         v.setTextColor(R.id.w_head, th.muted);
         if (inStack && TINT) v.setViewLayoutMargin(R.id.w_head, RemoteViews.MARGIN_END, 66f, android.util.TypedValue.COMPLEX_UNIT_DIP);
 
-        v.setImageViewBitmap(R.id.w_alogo, logo(c, g.away));
-        v.setImageViewBitmap(R.id.w_hlogo, logo(c, g.home));
+        v.setImageViewBitmap(R.id.w_alogo, logo(c, g.away, light));
+        v.setImageViewBitmap(R.id.w_hlogo, logo(c, g.home, light));
         v.setTextViewText(R.id.w_aabbr, g.away);
         v.setTextViewText(R.id.w_habbr, g.home);
         v.setTextColor(R.id.w_aabbr, th.fg);
@@ -755,17 +755,21 @@ public class ScoreWidget extends AppWidgetProvider {
 
     // ---------- Emblem ----------
     /** NHL:s emblem (mörk variant) som bild, sparat i appens filer; reserv: rutan i lagets färg. */
-    static Bitmap logo(Context c, String team) {
+    static Bitmap logo(Context c, String team) { return logo(c, team, false); }
+
+    /** light: NHL:s variant för ljus bakgrund */
+    static Bitmap logo(Context c, String team, boolean light) {
         if (team == null || team.isEmpty()) return LiveScore.tile("");
         File dir = new File(c.getFilesDir(), "logos");
-        File f = new File(dir, team + "_dark.png");
+        String v = light ? "_light" : "_dark";
+        File f = new File(dir, team + v + ".png");
         try {
             if (f.exists()) {
                 Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
                 if (b != null) return b;
             }
             if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return LiveScore.tile(team);
-            SVG svg = SVG.getFromString(get("https://assets.nhle.com/logos/nhl/svg/" + team + "_dark.svg"));
+            SVG svg = SVG.getFromString(get("https://assets.nhle.com/logos/nhl/svg/" + team + v + ".svg"));
             int s = 144;
             Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
             svg.renderToCanvas(new Canvas(b), new RectF(0, 0, s, s));
