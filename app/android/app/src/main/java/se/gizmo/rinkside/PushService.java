@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import androidx.core.app.NotificationCompat;
+import androidx.core.text.HtmlCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -55,11 +56,16 @@ public class PushService extends FirebaseMessagingService {
 
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        // "html" (fetstil för mina/motståndarens spelare, kursiva assister) går före ren "body"
+        String html = d.get("html");
+        CharSequence text = html != null && !html.isEmpty()
+            ? trim(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY))
+            : d.getOrDefault("body", "");
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, channel)
             .setSmallIcon(R.drawable.ic_stat_rinkside)
             .setContentTitle(d.getOrDefault("title", "Rinkside"))
-            .setContentText(d.getOrDefault("body", ""))
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(d.getOrDefault("body", "")))
+            .setContentText(firstLine(text))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setCategory(rank > 1 ? NotificationCompat.CATEGORY_EVENT : NotificationCompat.CATEGORY_STATUS)
@@ -74,6 +80,18 @@ public class PushService extends FirebaseMessagingService {
         } catch (SecurityException ignored) {
             // Notisbehörigheten är inte beviljad
         }
+    }
+
+    /** Första raden, som visas när notisen är ihopfälld. */
+    static CharSequence firstLine(CharSequence t) {
+        for (int i = 0; i < t.length(); i++) if (t.charAt(i) == '\n') return t.subSequence(0, i);
+        return t;
+    }
+
+    static CharSequence trim(CharSequence t) {
+        int end = t.length();
+        while (end > 0 && Character.isWhitespace(t.charAt(end - 1))) end--;
+        return t.subSequence(0, end);
     }
 
     @Override

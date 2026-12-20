@@ -117,9 +117,20 @@ public class RinksidePlugin extends Plugin {
         d.put("game", "test");
         d.put("teams", "");
         switch (kind) {
-            case "mine": d.put("title", "🚨 Din spelare gjorde mål!"); d.put("body", "Testnotis: så här låter och ser det ut när din spelare är inblandad."); break;
-            case "opp": d.put("title", "Motståndarens spelare gjorde mål"); d.put("body", "Testnotis: kanalen för motståndarens spelare."); break;
-            default: d.put("title", "Mål: TOR 2–1 BOS"); d.put("body", "Testnotis: övriga mål och resultat, utan ljud.");
+            case "mine":
+                d.put("title", "🚨 Din spelare · UTA 2–5 EDM");
+                d.put("body", "C. McDavid (12) (Draisaitl, Bouchard)\n3:04 i tredje perioden · PP");
+                d.put("html", "<b>C. McDavid</b> (12) <i>(Draisaitl, Bouchard)</i><br>3:04 i tredje perioden · PP");
+                break;
+            case "opp":
+                d.put("title", "Motståndarens spelare · TOR 2–1 BOS");
+                d.put("body", "W. Nylander (9) (Matthews, Rielly)\n12:47 i andra perioden");
+                d.put("html", "W. Nylander (9) <i>(<b>Matthews</b>, Rielly)</i><br>12:47 i andra perioden");
+                break;
+            default:
+                d.put("title", "🚨 Mål TOR! TOR 2–1 BOS");
+                d.put("body", "W. Nylander (9) (Matthews, Rielly)\n12:47 i andra perioden");
+                d.put("html", "W. Nylander (9) <i>(Matthews, Rielly)</i><br>12:47 i andra perioden");
         }
         // Testet ska synas även under tysta timmar och med kanalen avstängd i appen
         JSONObject saved = Prefs.get(getContext());

@@ -52,17 +52,49 @@ const periodName = (n, type) => (type === 'SO' ? 'straffar' : type === 'OT' ? (n
 const STRENGTH = { pp: 'PP', sh: 'SH', en: 'tom bur' };
 function scoreLine(g, a, h) { return `${g.awayTeam.abbrev} ${a}–${h} ${g.homeTeam.abbrev}`; }
 
+const ORD = ['', 'första', 'andra', 'tredje', 'fjärde', 'femte'];
+/** "3:04 i tredje perioden", "1:12 i förlängningen", "Straffläggning" */
+export function periodText(p, time) {
+  if (p.periodType === 'SO') return 'Straffläggning';
+  const t = String(time || '').replace(/^0(\d)/, '$1');
+  if (p.periodType === 'OT') {
+    const k = (p.number || 4) - 3;
+    return `${t} i ${k > 1 ? `${ORD[k] || `${k}:e`} ` : ''}förlängningen`;
+  }
+  return `${t} i ${ORD[p.number] || `${p.number}:e`} perioden`;
+}
+
 export function goalText(g, x) {
   const p = x.periodDescriptor || { number: x.period };
-  const ass = (x.assists || []).map((a) => (a.name?.default || '').replace(/^\S+\.\s*/, '')).filter(Boolean);
+  const assists = (x.assists || []).map((a) => {
+    const raw = a.name?.default || '';
+    return { raw, short: raw.replace(/^\S+\.\s*/, '') };
+  }).filter((a) => a.raw);
   const tags = [STRENGTH[x.strength], x.goalModifier === 'empty-net' ? 'tom bur' : null].filter(Boolean);
   const when = p.periodType === 'SO' ? 'Straffar' : `${periodName(p.number, p.periodType)} ${x.timeInPeriod}`;
   return {
     score: scoreLine(g, x.awayScore, x.homeScore),
     scorer: `${x.firstName?.default || ''} ${x.lastName?.default || ''}`.trim(),
-    line: `${x.name?.default || x.lastName?.default} (${x.goalsToDate ?? '–'})${ass.length ? ` · ass. ${ass.join(', ')}` : ''}`,
+    short: x.name?.default || x.lastName?.default || '',
+    total: x.goalsToDate,
+    assists,
     when: [when, ...new Set(tags)].join(' · '),
+    time: [periodText(p, x.timeInPeriod), ...new Set(tags)].join(' · '),
   };
+}
+
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * Målraden och tidsraden, som ren text och som HTML (<b> för mina/motståndarens spelare,
+ * assisterna kursivt inom parentes). marks = { scorer: bool, assists: [bool] }.
+ */
+export function goalLines(gt, marks = {}, extra = '') {
+  const b = (on, t) => (on ? `<b>${escHtml(t)}</b>` : escHtml(t));
+  const total = gt.total != null ? ` (${gt.total})` : '';
+  const ass = gt.assists.map((a) => a.short);
+  const plain = `${gt.short}${total}${ass.length ? ` (${ass.join(', ')})` : ''}${extra ? ` · ${extra.replace(/<[^>]+>/g, '')}` : ''}`;
+  const html = `${b(marks.scorer, gt.short)}${escHtml(total)}${ass.length ? ` <i>(${gt.assists.map((a, k) => b(marks.assists?.[k], a.short)).join(', ')})</i>` : ''}${extra ? ` · ${extra}` : ''}`;
+  return { body: `${plain}\n${gt.time}`, html: `${html}<br>${escHtml(gt.time)}` };
 }
 
 function baseData(g, kind, tag) {
@@ -127,33 +159,39 @@ export function involvement(indexes, goal) {
   const add = (who, role, hits) => {
     for (const h of hits) (h.side === 'me' ? mine : opp).push({ who: h.name || who, role, league: h.league, active: h.active });
   };
+  const marks = { scorer: false, assists: goal.assists.map(() => false), goalie: false };
   for (const ix of indexes) {
-    add(goal.scorer.name, 'mål', ix.lookup(goal.team, goal.scorer.name));
-    for (const a of goal.assists) add(a.name, 'assist', ix.lookup(goal.team, a.name));
-    if (goal.goalie) add(goal.goalie.name, 'insläppt', ix.lookup(goal.goalie.team, goal.goalie.name));
+    const sh = ix.lookup(goal.team, goal.scorer.name);
+    add(goal.scorer.name, 'mål', sh);
+    if (sh.length) marks.scorer = true;
+    goal.assists.forEach((a, k) => {
+      const ah = ix.lookup(goal.team, a.name);
+      add(a.name, 'assist', ah);
+      if (ah.length) marks.assists[k] = true;
+    });
+    if (goal.goalie) {
+      const gh = ix.lookup(goal.goalie.team, goal.goalie.name);
+      add(goal.goalie.name, 'insläppt', gh);
+      if (gh.length) marks.goalie = true;
+    }
   }
   // Bänkade spelare räknas också (notisen säger det), men aktiva går först
   const pick = mine.length ? { kind: 'mine', list: mine } : opp.length ? { kind: 'opp', list: opp } : null;
   if (!pick) return null;
   const seen = new Set();
   const list = pick.list.sort((a, b) => b.active - a.active).filter((x) => !seen.has(x.who + x.role) && seen.add(x.who + x.role));
-  return { kind: pick.kind, list };
+  return { kind: pick.kind, list, marks };
 }
 
 export function personalText(kind, inv, gt, goal) {
-  const own = kind === 'mine' ? 'Din' : 'Motståndarens';
-  const parts = inv.list.map((x) => {
-    const bench = x.active ? '' : ' (bänk)';
-    if (x.role === 'mål') return `${x.who}${bench} gjorde mål`;
-    if (x.role === 'assist') return `${x.who}${bench} assist`;
-    return `${x.who}${bench} släppte in`;
-  });
+  const benched = inv.list.every((x) => !x.active) ? ' (bänk)' : '';
   const goalie = inv.list.every((x) => x.role === 'insläppt');
+  const many = new Set(inv.list.map((x) => x.who)).size > 1;
   const title = goalie
-    ? `${kind === 'mine' ? '😬 Mål på din målvakt' : '🧱 Mål på motståndarens målvakt'} · ${gt.score}`
-    : `${kind === 'mine' ? '🚨 ' : ''}${own} spelare: ${parts.join(', ')}`;
-  const body = goalie ? `${goal.scorer.name} (${goal.team}) · ${gt.when}` : `${gt.score} · ${gt.when}${parts.length ? '' : ''}`;
-  return { title, body, sub: [...new Set(inv.list.map((x) => x.league))].join(', ') };
+    ? `${kind === 'mine' ? '😬 Mål på din målvakt' : '🧱 Mål på motståndarens målvakt'}${benched} · ${gt.score}`
+    : `${kind === 'mine' ? `🚨 Din${many ? 'a' : ''}` : `Motståndarens`} spelare${benched} · ${gt.score}`;
+  const extra = goalie && goal.goalie ? `mot <b>${escHtml(goal.goalie.name)}</b>` : '';
+  return { title, ...goalLines(gt, inv.marks, extra), sub: [...new Set(inv.list.map((x) => x.league))].join(', ') };
 }
 
 /** Målvakten som släppte in målet, från play-by-play (goalieInNetId). */
@@ -209,7 +247,7 @@ export async function runOnce(env, { force = false } = {}) {
         const x = ev.goal;
         const gt = goalText(g, x);
         const scoringTeam = x.teamAbbrev?.default || x.teamAbbrev;
-        data = { ...baseData(g, 'goal', `g-${g.id}-${goalKey(x)}`), title: `🚨 Mål ${scoringTeam}! ${gt.score}`, body: `${gt.line} · ${gt.when}` };
+        data = { ...baseData(g, 'goal', `g-${g.id}-${goalKey(x)}`), title: `🚨 Mål ${scoringTeam}! ${gt.score}`, ...goalLines(gt) };
         // Allmänt meddelande först, så att den personliga notisen (högre rang) kan ersätta den på telefonen
         if (budget.left() > 1) { const r = await send(env, oauth, { topic: TOPIC }, data, budget); if (r.ok) log.sent++; }
 
@@ -307,6 +345,7 @@ async function test(req, env) {
     kind, tag: `t-${Date.now()}`, game: 'test', teams: '', at: Date.now(),
     title: String(body.title || 'Testnotis från Rinkside').slice(0, 120),
     body: String(body.body || 'Notisservern når din telefon.').slice(0, 300),
+    ...(body.html ? { html: String(body.html).slice(0, 400) } : {}),
   }, budget);
   return json(r, r.ok ? 200 : 502);
 }
