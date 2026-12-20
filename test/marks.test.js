@@ -101,3 +101,11 @@ test('parseRoster tolkar Yahoos trupp-JSON', () => {
   assert.equal(r[1].active, false);
   assert.equal(r[1].slot, 'BN');
 });
+
+import { cleanColors, colorVars } from '../public/palette.js';
+test('ligafärger: bara kända färger sparas, standard ger inga variabler', () => {
+  assert.equal(cleanColors({ me: 'orange', opp: 'sky' }), null);
+  assert.deepEqual(cleanColors({ me: 'green', opp: 'nope' }), { me: 'green' });
+  assert.equal(colorVars(null), '');
+  assert.match(colorVars({ opp: 'pink' }), /^--opp: var\(--pal-pink\);/);
+});

@@ -47,7 +47,7 @@ export function buildIndex(fantasy) {
         const team = nhlAbbr(p.team);
         const first = p.first || String(p.name).split(' ')[0];
         const last = p.last || String(p.name).split(' ').slice(1).join(' ');
-        const entry = { side, league: l.name, tag: tags.get(l.key), active: p.active !== false, name: p.name };
+        const entry = { side, league: l.name, tag: tags.get(l.key), active: p.active !== false, name: p.name, colors: l.colors || null };
         push(byFull, `${team}|${norm(first)[0] || ''}|${norm(last)}`, entry);
         push(byLast, `${team}|${norm(last)}`, entry);
         size++;

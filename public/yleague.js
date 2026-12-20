@@ -1,11 +1,13 @@
 // Fantasy-kolumnen: veckans matchups i en eller två Yahoo-ligor, lästa från Yahoos publika
 // ligasidor via /api/league?yahoo=<id> (cachas 5 min). Väljer man sitt lag hämtas lagets och
 // motståndarens trupper (/api/league?yahoo=<id>&team=<n>) och spelarna markeras i appen:
-// orange (mitt lag) och ljusblå (motståndare) i alla ligor; ligataggen visar vilken liga.
+// orange (mitt lag) och ljusblå (motståndare) som standard; färgerna kan väljas per liga.
+// ligataggen visar vilken liga.
 
 import { nhlAbbr, splitName, leagueTag } from './marks.js';
 import { fantasyPoints } from './roster.js';
 import { teamDay, statsIndex } from './daypoints.js';
+import { PALETTE, cleanColors, styleAttr } from './palette.js';
 
 const REFRESH_MS = 5 * 60_000;
 const MAX = 2;
@@ -26,7 +28,8 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     saved = id ? [{ id: String(id), team: store.get('rs.yteam', null) }] : [];
   }
   const y = {
-    leagues: saved.slice(0, MAX).map((l) => ({ id: String(l.id), team: l.team ?? null, mark: l.mark !== false, data: null, error: '', rosters: null })),
+    palette: null, // index för ligan vars färgpanel är öppen
+    leagues: saved.slice(0, MAX).map((l) => ({ id: String(l.id), team: l.team ?? null, mark: l.mark !== false, colors: cleanColors(l.colors), data: null, error: '', rosters: null })),
     form: null, // null | 'add' | index som byts
     timer: null,
   };
@@ -48,13 +51,15 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     else loadToday();
   }));
   // mark: färga ligans spelare (mitt lag/motståndaren) i mållistan och på matchkorten. Sparas bara när det är av.
-  const persist = () => store.set('rs.yleagues', y.leagues.map(({ id, team, mark }) => (mark ? { id, team } : { id, team, mark: false })));
+  const persist = () => store.set('rs.yleagues', y.leagues.map(({ id, team, mark, colors }) => ({
+    id, team, ...(mark ? {} : { mark: false }), ...(colors ? { colors } : {}),
+  })));
 
   const myMatchup = (L) => L.data?.matchups.find((m) => m.teams.some((t) => String(t.id) === String(L.team)));
 
   function emit() {
     const leagues = y.leagues.map((L, i) => L.rosters && L.mark && {
-      key: `y${L.id}`, name: L.data?.name || `Liga ${L.id}`, me: { players: L.rosters.me }, opp: { players: L.rosters.opp },
+      key: `y${L.id}`, name: L.data?.name || `Liga ${L.id}`, me: { players: L.rosters.me }, opp: { players: L.rosters.opp }, colors: L.colors,
     }).filter(Boolean);
     onRosters(leagues.length ? { loggedIn: true, leagues } : null);
   }
@@ -236,6 +241,20 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     </div>`;
   }
 
+  /** Färgpanelen under ligans rubrik: av/på och färger för mitt lag och motståndaren. */
+  function palette(L, i) {
+    const cur = { me: L.colors?.me || 'orange', opp: L.colors?.opp || 'sky' };
+    const row = (side, label) => `<div class="yl-pal-row"><span>${label}</span><div class="yl-swatches">${PALETTE.map((p) => {
+      const other = cur[side === 'me' ? 'opp' : 'me'] === p.id;
+      return `<button type="button" class="yl-swatch" style="--c: var(--pal-${p.id})" data-yl-color="${i}:${side}:${p.id}" aria-pressed="${cur[side] === p.id}" aria-label="${p.name}${other ? ' (används redan)' : ''}" title="${p.name}"${other ? ' disabled' : ''}></button>`;
+    }).join('')}</div></div>`;
+    return `<div class="yl-pal${L.mark ? '' : ' off'}" role="group" aria-label="Färger för ${esc(L.data.name || 'ligan')}">
+      <label class="switch"><input type="checkbox" role="switch" data-yl-markon="${i}" ${L.mark ? 'checked' : ''}><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="lbl">Färga spelare i mållistan och på matchkorten</span></label>
+      ${row('me', 'MITT LAG')}${row('opp', 'MOTSTÅNDAREN')}
+      <div class="yl-pal-foot"><button type="button" class="textbtn" data-yl-colreset="${i}"${L.colors ? '' : ' disabled'}>Standardfärger</button><button type="button" class="textbtn" data-yl-palclose>Klar</button></div>
+    </div>`;
+  }
+
   function form(kind, value = '') {
     return `<form class="yl-form" data-yl-form="${kind}">
       <label>${kind === 'add' ? 'Lägg till Yahoo-liga – ID' : 'Yahoo-ligans ID'}<input name="league" inputmode="numeric" pattern="[0-9]+" value="${esc(value)}" placeholder="t.ex. 10098" required></label>
@@ -251,10 +270,10 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
           L.data.matchups.flatMap((m) => m.teams).sort((a, b) => a.name.localeCompare(b.name, 'sv'))
             .map((t) => `<option value="${t.id}" ${String(t.id) === String(L.team) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')
         }</select></label>` : ''}
-        ${L.data && L.team ? `<button type="button" class="yl-chip yl-mark${L.mark ? ' on' : ''}" data-yl-mark="${i}" aria-pressed="${L.mark}" title="Färga mål och assist av spelare i ditt lag och hos motståndaren, i mållistan och på matchkorten"><i class="me"></i><i class="opp"></i>Färga spelare</button>` : ''}
-      </div>`;
+        ${L.data && L.team ? `<button type="button" class="yl-chip yl-mark${L.mark ? ' on' : ''}" data-yl-mark="${i}" aria-expanded="${y.palette === i}" title="Färga mål och assist av spelare i ditt lag och hos motståndaren – tryck för att slå av/på och välja färger"><i class="me"></i><i class="opp"></i>Färga spelare</button>` : ''}
+      </div>${y.palette === i && L.data && L.team ? palette(L, i) : ''}`;
     if (!L.data) {
-      return `<section class="yl-league">${head(`Liga ${L.id}`, L.error ? '' : 'Hämtar…')}
+      return `<section class="yl-league"${styleAttr(L.colors)}>${head(`Liga ${L.id}`, L.error ? '' : 'Hämtar…')}
         ${L.error ? `<p class="mu-msg">${esc(L.error)}</p>` : ''}
         <p class="yl-foot"><button class="textbtn" data-yl-edit="${i}">Byt liga</button> · <button class="textbtn" data-yl-remove="${i}">Ta bort</button></p></section>`;
     }
@@ -267,7 +286,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const fsT = days['']?.data;
     const look = fsT && L.teamRosters ? statsIndex(fsT) : null;
     const day = (t) => (look && L.teamRosters.has(String(t.id)) ? teamDay(L.teamRosters.get(String(t.id)), fsT, look) : null);
-    return `<section class="yl-league">${head(L.data.name || 'Ligan', `Vecka ${L.data.week ?? '–'}`)}
+    return `<section class="yl-league"${styleAttr(L.colors)}>${head(L.data.name || 'Ligan', `Vecka ${L.data.week ?? '–'}`)}
       ${L.error ? `<p class="mu-msg">${esc(L.error)}</p>` : ''}
       ${list.map((m) => `<a class="yl-mu${m === mine ? ' mine' : ''}" href="${esc(m.url)}" target="_blank" rel="noopener">
         ${teamRow(L, i, m.teams[0], m.teams[1], m, top, day(m.teams[0]))}${teamRow(L, i, m.teams[1], m.teams[0], m, top, day(m.teams[1]))}</a>`).join('')}
@@ -289,7 +308,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const name = L.data?.name || `Liga ${L.id}`;
     const fs = days[dayDate()]?.data;
     const headHtml = `<div class="yl-head"><div><b>${esc(name)}</b><span>Flest fantasypoäng per lag · ${dayDate() ? esc(dayLabel()) : 'i dag'}</span></div></div>`;
-    if (!fs || !L.teamRosters || !L.data) return `<section class="yl-league yl-top">${headHtml}<p class="yl-foot">Hämtar…</p></section>`;
+    if (!fs || !L.teamRosters || !L.data) return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}<p class="yl-foot">Hämtar…</p></section>`;
     const look = statsIndex(fs);
     const mu = myMatchup(L);
     const rows = L.data.matchups.flatMap((m) => m.teams)
@@ -297,7 +316,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
       .sort((a, b) => (b.d?.total ?? -1) - (a.d?.total ?? -1));
     const best = rows[0]?.d?.total > 0 ? rows[0].d.total : null;
     const at = new Date(days[dayDate()].at).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-    return `<section class="yl-league yl-top">${headHtml}
+    return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}
       <ol class="yl-tlist">${rows.map(({ t, d }, k) => {
         const id = `${i}:${t.id}`;
         const open = openTeams.has(id) && d;
@@ -321,7 +340,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const n = topOpt.more ? 50 : 25;
     const list = cur?.players?.slice(0, n) || [];
     const at = cur?.fetchedAt ? new Date(cur.fetchedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `<section class="yl-league yl-top">
+    return `<section class="yl-league yl-top"${styleAttr(L.colors)}>
       <div class="yl-head"><div><b>${esc(name)}</b><span>Flest fantasypoäng${topOpt.period === 'today' ? ` · ${dayDate() ? esc(dayLabel()) : 'i dag'}` : ''}</span></div></div>
       ${cur?.error && !list.length ? `<p class="mu-msg">Kunde inte hämta topplistan: ${esc(cur.error)}</p>` : ''}
       ${!list.length && !cur?.error ? `<p class="yl-foot">${cur?.players ? (topOpt.period === 'today' ? (cur.games ? 'Ingen har fått poäng än – listan fylls på under matcherna.' : dayDate() ? 'Inga matcher den dagen.' : 'Ingen har fått poäng i dag än – listan fylls på när matcherna börjar.') : 'Inga spelare.') : 'Hämtar…'}</p>` : ''}
@@ -353,6 +372,14 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
   }
 
   el?.addEventListener('change', (e) => {
+    const on = e.target.closest('[data-yl-markon]');
+    if (on) {
+      y.leagues[+on.dataset.ylMarkon].mark = on.checked;
+      persist();
+      emit();
+      render();
+      return;
+    }
     const sel = e.target.closest('[data-yl-team]');
     if (!sel) return;
     const L = y.leagues[+sel.dataset.ylTeam];
@@ -364,12 +391,18 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (L.team) loadRosters(L);
   });
   el?.addEventListener('click', (e) => {
-    const mk = e.target.closest('[data-yl-mark]');
+    const mk = e.target.closest('[data-yl-mark],[data-yl-color],[data-yl-colreset],[data-yl-palclose]');
     if (mk) {
-      const L = y.leagues[+mk.dataset.ylMark];
-      L.mark = !L.mark;
-      persist();
-      emit();
+      const d = mk.dataset;
+      if (d.ylMark != null) y.palette = y.palette === +d.ylMark ? null : +d.ylMark;
+      else if (d.ylPalclose != null) y.palette = null;
+      else {
+        const [li, side, id] = (d.ylColor || `${d.ylColreset}::`).split(':');
+        const L = y.leagues[+li];
+        L.colors = d.ylColor ? cleanColors({ ...L.colors, [side]: id }) : null;
+        persist();
+        emit();
+      }
       render();
       return;
     }
@@ -412,11 +445,11 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     let L;
     if (kind === 'add') {
       if (y.leagues.length >= MAX) return;
-      L = { id, team: null, mark: true, data: null, error: '', rosters: null };
+      L = { id, team: null, mark: true, colors: null, data: null, error: '', rosters: null };
       y.leagues.push(L);
     } else {
       L = y.leagues[+kind];
-      if (L.id !== id) Object.assign(L, { id, team: null, mark: true, data: null, error: '', rosters: null });
+      if (L.id !== id) Object.assign(L, { id, team: null, mark: true, colors: null, data: null, error: '', rosters: null });
     }
     y.form = null;
     persist();
@@ -465,7 +498,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const mu = myMatchup(L);
     if (o) {
       const side = String(o.id) === String(L.team) ? 'me' : mu?.teams.some((t) => String(t.id) === String(o.id)) ? 'opp' : '';
-      return `<span class="yl-st own ${side}">${esc(o.name)}${o.slot === 'BN' ? ' <small>bänk</small>' : o.slot?.startsWith('IR') ? ' <small>IR</small>' : ''}</span>`;
+      return `<span class="yl-st own ${side}"${side ? styleAttr(L.colors) : ''}>${esc(o.name)}${o.slot === 'BN' ? ' <small>bänk</small>' : o.slot?.startsWith('IR') ? ' <small>IR</small>' : ''}</span>`;
     }
     if (L.waivers.has(key(p.team, p.name))) {
       const d = L.waivers.get(key(p.team, p.name));
