@@ -733,7 +733,7 @@ public class ScoreWidget extends AppWidgetProvider {
             android.text.SpannableStringBuilder sc = sb();
             if (pre) {
                 add(sc, pillText(g), th.fg);
-                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 54);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 50);
                 v.setViewVisibility(R.id.w_sub, View.VISIBLE);
                 v.setTextViewText(R.id.w_sub, "Nedsläpp");
                 v.setTextColor(R.id.w_sub, th.muted);
