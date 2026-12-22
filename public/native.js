@@ -177,7 +177,7 @@ export function initNative({ store, esc }) {
       <div class="push-row">${wsw('matchup', 'Färga efter min matchup', 'Mål och spelare från din matchup i ligans färger; kortet tonas en stund vid deras mål')}</div>
       <div class="push-row">${wsw('first', 'Matchup-matcher först', 'Matchen med flest av dina och motståndarens spelare visas först')}</div>
       <div class="push-row">${wsw('shots', 'Skott', 'Skottstatistik på andra raden')}</div>
-      <div class="push-row">${wsw('swipe', 'Bläddra mellan matcher', 'Flera pågående matcher ett kort i taget – byt med pilarna. Av: rader under')}</div>
+      <div class="push-row">${wsw('swipe', 'Bläddra mellan matcher', 'Kvällens matcher ett kort i taget – byt med pilarna. Av: pågående matcher som rader under (stor widget)')}</div>
     </section>`;
   }
 

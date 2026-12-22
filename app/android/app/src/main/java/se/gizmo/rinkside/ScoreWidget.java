@@ -599,7 +599,7 @@ public class ScoreWidget extends AppWidgetProvider {
     static final String ACTION_NAV = "se.gizmo.rinkside.WIDGET_NAV";
 
     static RemoteViews build(Context c, List<Game> games, Cfg cfg, Roster r, int size, int widgetId) {
-        if (cfg.swipe && TINT && games.size() > 1 && size != LARGE) return stackViews(c, games, cfg, r, size, widgetId);
+        if (cfg.swipe && TINT && games.size() > 1) return stackViews(c, games, cfg, r, size, widgetId);
         return single(c, games, cfg, r, size);
     }
 
