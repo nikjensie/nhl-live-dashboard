@@ -298,6 +298,9 @@ public class ScoreWidget extends AppWidgetProvider {
             java.util.Map<Game, Integer> rank = new java.util.HashMap<>();
             for (Game g : live) rank.put(g, r.count(g) * 2 + (ws && Prefs.allowsLive(c, g.id, new String[] { g.away, g.home }) ? 1 : 0));
             live.sort((x, y) -> rank.get(y) - rank.get(x));
+            // Kvällens kommande matcher efter de pågående, så att man kan bläddra till dem också
+            upcoming.sort((x, y) -> Long.compare(x.start, y.start));
+            for (Game g : upcoming) if (g.start < now + 12 * 3600_000L && live.size() < 12) live.add(g);
             return live;
         }
         if (upcoming.isEmpty()) {
@@ -327,6 +330,11 @@ public class ScoreWidget extends AppWidgetProvider {
             for (Game g : upcoming) if (g.start == first.start && r.count(g) > best) { first = g; best = r.count(g); }
             if (best == 0 && watchesSome(c)) for (Game g : upcoming) if (g.start == first.start && Prefs.allowsLive(c, g.id, new String[] { g.away, g.home })) { first = g; break; }
             out.add(first);
+            // Resten av kvällens matcher att bläddra till: i starttid, flest matchup-spelare först vid samma tid
+            List<Game> rest = new ArrayList<>();
+            for (Game g : upcoming) if (g != first && g.start < first.start + 12 * 3600_000L) rest.add(g);
+            rest.sort((x, y) -> x.start != y.start ? Long.compare(x.start, y.start) : r.count(y) - r.count(x));
+            for (Game g : rest) if (out.size() < 12) out.add(g);
         }
         return out;
     }
@@ -591,9 +599,7 @@ public class ScoreWidget extends AppWidgetProvider {
     static final String ACTION_NAV = "se.gizmo.rinkside.WIDGET_NAV";
 
     static RemoteViews build(Context c, List<Game> games, Cfg cfg, Roster r, int size, int widgetId) {
-        List<Game> live = new ArrayList<>();
-        for (Game g : games) if (g.isLive()) live.add(g);
-        if (cfg.swipe && TINT && live.size() > 1 && size != LARGE) return stackViews(c, live, cfg, r, size, widgetId);
+        if (cfg.swipe && TINT && games.size() > 1 && size != LARGE) return stackViews(c, games, cfg, r, size, widgetId);
         return single(c, games, cfg, r, size);
     }
 
@@ -759,6 +765,7 @@ public class ScoreWidget extends AppWidgetProvider {
             // Rubriken uppe till höger
             android.text.SpannableStringBuilder hd = sb();
             if (fresh && goalHit != null) add(hd, goalHit.mine ? "DIN SPELARE" : "MOTSTÅNDAREN", goalCol);
+            else if (inStack && total > 5) { add(hd, String.valueOf(idx + 1), th.fg); add(hd, " / " + total, th.dim); }
             else if (inStack && total > 1) for (int i = 0; i < total; i++) add(hd, i == idx ? "━" : " • ", i == idx ? th.fg : th.dim);
             else add(hd, g.venue == null || g.venue.isEmpty() ? "NHL" : g.venue.toUpperCase(new Locale("sv", "SE")), 0);
             v.setTextViewText(R.id.w_head, hd);

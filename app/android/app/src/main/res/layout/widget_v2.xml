@@ -54,9 +54,10 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/w_footbg" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="10dp"
             android:background="@drawable/w_foot" android:gravity="center_vertical" android:orientation="horizontal"
-            android:paddingStart="13dp" android:paddingEnd="13dp">
-            <TextView android:id="@+id/w_foot" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:ellipsize="end" android:gravity="center" android:maxLines="1" android:textColor="#F4F5F7" android:textSize="16sp" />
+            android:paddingStart="13dp" android:paddingTop="3dp" android:paddingEnd="13dp" android:paddingBottom="3dp">
+            <TextView android:id="@+id/w_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="center" android:maxLines="2" android:textColor="#F4F5F7" android:textSize="16sp"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="0.5sp" />
             <LinearLayout android:id="@+id/w_shots" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
                 <TextView android:id="@+id/w_sa" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F4F5F7" android:textSize="16sp" />
