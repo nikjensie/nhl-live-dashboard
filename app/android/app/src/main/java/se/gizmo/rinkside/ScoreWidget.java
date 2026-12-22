@@ -568,7 +568,12 @@ public class ScoreWidget extends AppWidgetProvider {
             for (Hit h : side) names.add(lastName(h.name));
             List<String> l = new ArrayList<>(names);
             String txt = l.size() > max ? android.text.TextUtils.join(", ", l.subList(0, max)) + " +" + (l.size() - max) : android.text.TextUtils.join(", ", l);
-            add(b, "● " + txt, col);
+            txt = "● " + txt;
+            // Hårda mellanslag inom en sida, så att en radbrytning hamnar mellan
+            // mina spelare och motståndarens. En sida som ensam är för lång får
+            // vanliga mellanslag kvar och kan brytas där det behövs.
+            if (txt.length() <= 40) txt = txt.replace(' ', '\u00A0').replace('-', '\u2011');
+            add(b, txt, col);
         }
         return b;
     }
