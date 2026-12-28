@@ -187,7 +187,9 @@ public final class LiveScore {
         Bitmap logo = ScoreWidget.logo(c, team, !night);
         int s = 144;
         Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        new Canvas(bm).drawBitmap(logo, null, new android.graphics.RectF(pad, pad, s - pad, s - pad), new Paint(Paint.FILTER_BITMAP_FLAG));
+        float k = (s - 2f * pad) / Math.max(logo.getWidth(), logo.getHeight()), w = logo.getWidth() * k, h = logo.getHeight() * k;
+        android.graphics.RectF fit = new android.graphics.RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2);
+        new Canvas(bm).drawBitmap(logo, null, fit, new Paint(Paint.FILTER_BITMAP_FLAG));
         return bm;
     }
 

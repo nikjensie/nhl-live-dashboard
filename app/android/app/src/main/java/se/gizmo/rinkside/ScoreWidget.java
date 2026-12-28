@@ -733,6 +733,12 @@ public class ScoreWidget extends AppWidgetProvider {
         boolean awayScored = fresh && g.away.equals(g.lastTeam);
         v.setImageViewBitmap(R.id.w_alogo, logo(c, g.away, light));
         v.setImageViewBitmap(R.id.w_hlogo, logo(c, g.home, light));
+        if (size == LARGE && TINT) {
+            // Den stora widgeten har höjd över: ännu större emblem
+            int dp = android.util.TypedValue.COMPLEX_UNIT_DIP;
+            for (int id : new int[] { R.id.w_acol, R.id.w_hcol }) v.setViewLayoutWidth(id, 100, dp);
+            for (int id : new int[] { R.id.w_alogo, R.id.w_hlogo }) v.setViewLayoutHeight(id, 92, dp);
+        }
         if (compact) {
             v.setViewVisibility(R.id.w_time, pre ? View.VISIBLE : View.GONE);
             if (pre) { v.setTextViewText(R.id.w_time, pillText(g)); v.setTextColor(R.id.w_time, th.fg); }
@@ -762,7 +768,7 @@ public class ScoreWidget extends AppWidgetProvider {
                 add(sc, String.valueOf(g.as), awayScored ? goalCol : th.fg);
                 add(sc, "  –  ", th.dim, false, 0.5f);
                 add(sc, String.valueOf(g.hs), fresh && !awayScored ? goalCol : th.fg);
-                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, 62);
+                v.setTextViewTextSize(R.id.w_score, android.util.TypedValue.COMPLEX_UNIT_SP, g.as > 9 || g.hs > 9 ? 48 : 62);
                 v.setViewVisibility(R.id.w_sub, View.GONE);
             }
             v.setTextViewText(R.id.w_score, sc);
@@ -833,24 +839,47 @@ public class ScoreWidget extends AppWidgetProvider {
     /** NHL:s emblem (mörk variant) som bild, sparat i appens filer; reserv: rutan i lagets färg. */
     static Bitmap logo(Context c, String team) { return logo(c, team, false); }
 
+    /** Delas mellan widgetens storlekar, så att samma bild inte skickas flera gånger */
+    private static final java.util.Map<String, Bitmap> LOGOS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Skär bort genomskinlig luft runt bilden och skalar så att längsta sidan blir max. */
+    static Bitmap trim(Bitmap b, int max) {
+        int w = b.getWidth(), h = b.getHeight(), x0 = w, y0 = h, x1 = -1, y1 = -1;
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if ((px[y * w + x] >>> 24) > 24) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        if (x1 < 0) return b;
+        int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        float k = Math.min(1f, max / (float) Math.max(cw, ch));
+        return Bitmap.createScaledBitmap(Bitmap.createBitmap(b, x0, y0, cw, ch), Math.max(1, Math.round(cw * k)), Math.max(1, Math.round(ch * k)), true);
+    }
+
     /** light: NHL:s variant för ljus bakgrund */
     static Bitmap logo(Context c, String team, boolean light) {
         if (team == null || team.isEmpty()) return LiveScore.tile("");
         File dir = new File(c.getFilesDir(), "logos");
         String v = light ? "_light" : "_dark";
-        File f = new File(dir, team + v + ".png");
+        String key = team + v;
+        Bitmap hit = LOGOS.get(key);
+        if (hit != null) return hit;
+        File f = new File(dir, key + "_trim.png");
         try {
             if (f.exists()) {
                 Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
-                if (b != null) return b;
+                if (b != null) { LOGOS.put(key, b); return b; }
             }
             if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return LiveScore.tile(team);
             SVG svg = SVG.getFromString(get("https://assets.nhle.com/logos/nhl/svg/" + team + v + ".svg"));
-            int s = 144;
-            Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-            svg.renderToCanvas(new Canvas(b), new RectF(0, 0, s, s));
+            // NHL:s bilder är 960×640 med mycket luft runt emblemet: rita stort, beskär och skala ned
+            Bitmap full = Bitmap.createBitmap(720, 480, Bitmap.Config.ARGB_8888);
+            svg.renderToCanvas(new Canvas(full), new RectF(0, 0, 720, 480));
+            Bitmap b = trim(full, 216);
             dir.mkdirs();
             try (FileOutputStream out = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, out); }
+            LOGOS.put(key, b);
+            new File(dir, key + ".png").delete(); // äldre obeskuren version
             return b;
         } catch (Exception e) {
             Log.w(TAG, "Emblemet för " + team + " kunde inte hämtas", e);
