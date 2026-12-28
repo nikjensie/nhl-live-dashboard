@@ -109,6 +109,7 @@ public class ScoreWidget extends AppWidgetProvider {
         new Thread(() -> {
             try {
                 refreshStandings(c);
+                refreshPlayers(c);
                 List<Game> games = fetch(c);
                 lastFetch = System.currentTimeMillis();
                 JSONArray arr = new JSONArray();
@@ -355,6 +356,90 @@ public class ScoreWidget extends AppWidgetProvider {
             Prefs.sp(c).edit().putString("wstand", out.toString()).putLong("wstandAt", System.currentTimeMillis()).apply();
         } catch (Exception e) { Log.w(TAG, "Tabellen kunde inte hämtas", e); }
     }
+
+    private static final String API = "https://nhl-live-dashboard.vercel.app/api/league?yahoo=";
+
+    /**
+     * Veckans matchup (mitt lag och motståndaren) i varje liga, högst var 25:e minut. Appen skickar också
+     * spelarna när den är öppen, men veckan byts på måndagen oavsett om appen öppnas eller inte.
+     * Går en liga inte att hämta behålls dess gamla spelare och ett nytt försök görs efter några minuter.
+     */
+    static synchronized void refreshPlayers(Context c) {
+        android.content.SharedPreferences sp = Prefs.sp(c);
+        long now = System.currentTimeMillis();
+        if (now - sp.getLong("wplayersAt", 0) < 25 * 60_000L) return;
+        try {
+            JSONArray leagues = new JSONArray(sp.getString("wleagues", "[]"));
+            if (leagues.length() == 0) return;
+            JSONArray old = new JSONArray(sp.getString("wplayers", "[]")), out = new JSONArray();
+            boolean failed = false;
+            for (int i = 0; i < leagues.length(); i++) {
+                JSONObject l = leagues.getJSONObject(i);
+                String id = l.getString("id"), team = l.getString("team");
+                try {
+                    JSONArray mus = new JSONObject(get(API + id)).getJSONArray("matchups");
+                    String opp = null;
+                    for (int k = 0; k < mus.length() && opp == null; k++) {
+                        JSONArray t = mus.getJSONObject(k).getJSONArray("teams");
+                        String a = t.getJSONObject(0).optString("id"), b = t.getJSONObject(1).optString("id");
+                        if (a.equals(team)) opp = b; else if (b.equals(team)) opp = a;
+                    }
+                    if (opp == null) continue; // laget har ingen matchup den här veckan
+                    JSONArray me = new JSONObject(get(API + id + "&team=" + team)).getJSONArray("players");
+                    JSONArray them = new JSONObject(get(API + id + "&team=" + opp)).getJSONArray("players");
+                    addPlayers(out, me, "me", l.optString("me"), id);
+                    addPlayers(out, them, "opp", l.optString("opp"), id);
+                    Log.i(TAG, "Veckans matchup hämtad: liga " + id + ", lag " + team + " mot " + opp + ", " + me.length() + "+" + them.length() + " spelare");
+                } catch (Exception e) {
+                    Log.w(TAG, "Matchupen i liga " + id + " kunde inte hämtas", e);
+                    failed = true;
+                    for (int k = 0; k < old.length(); k++) {
+                        String g = old.getJSONObject(k).optString("g");
+                        if (g.equals(id) || (g.isEmpty() && i == 0)) out.put(old.getJSONObject(k));
+                    }
+                }
+            }
+            // Ändrades ligorna under tiden (i appen) gäller de nya: hämtas vid nästa uppdatering
+            if (!leagues.toString().equals(new JSONArray(sp.getString("wleagues", "[]")).toString())) return;
+            sp.edit().putString("wplayers", out.toString()).putLong("wplayersAt", failed ? now - 22 * 60_000L : now).apply();
+        } catch (Exception e) { Log.w(TAG, "Matchup-spelarna kunde inte uppdateras", e); }
+    }
+
+    /** Samma form som widgetPlayers i native.js: lag, initial, efternamn, sida, färg, namn och liga. */
+    static void addPlayers(JSONArray out, JSONArray ps, String side, String color, String league) throws Exception {
+        for (int i = 0; i < ps.length(); i++) {
+            JSONObject p = ps.getJSONObject(i);
+            String name = p.optString("name").trim();
+            java.util.regex.Matcher m = NAME.matcher(name);
+            boolean full = m.find();
+            String last = Roster.norm(full ? m.group(2) : name);
+            if (last.isEmpty()) continue;
+            out.put(new JSONObject().put("t", abbr(p.optString("team"))).put("i", full ? Roster.norm(m.group(1)) : "").put("l", last)
+                .put("s", side).put("c", color).put("n", name).put("g", league));
+        }
+    }
+
+    /** Yahoos lagförkortningar -> NHL:s (samma tabell som ABBR i marks.js) */
+    static String abbr(String a) {
+        String u = a.toUpperCase(Locale.ROOT);
+        switch (u) {
+            case "NJ": return "NJD";
+            case "TB": return "TBL";
+            case "LA": return "LAK";
+            case "SJ": return "SJS";
+            case "UTAH": case "UTH": return "UTA";
+            case "WAS": return "WSH";
+            case "MON": return "MTL";
+            case "CLS": case "CLB": return "CBJ";
+            case "LV": case "VEG": case "VGS": return "VGK";
+            case "NAS": return "NSH";
+            case "CAL": return "CGY";
+            case "WIN": return "WPG";
+            default: return u;
+        }
+    }
+
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("^([A-Za-zÀ-ÿ])[A-Za-zÀ-ÿ.'-]*\\s+(.+)$");
 
     static JSONObject standings(Context c) {
         try { return new JSONObject(Prefs.sp(c).getString("wstand", "{}")); } catch (Exception e) { return new JSONObject(); }

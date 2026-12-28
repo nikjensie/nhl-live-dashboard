@@ -38,11 +38,22 @@ export function widgetPlayers(fantasy) {
       for (const p of l[side]?.players || []) {
         const { init, last } = splitName(p.first && p.last ? `${p.first} ${p.last}` : p.name);
         if (!last) continue;
-        out.push({ t: nhlAbbr(p.team), i: init, l: last, s: side, c: color, n: p.name });
+        out.push({ t: nhlAbbr(p.team), i: init, l: last, s: side, c: color, n: p.name, g: String(l.key || '').replace(/^y/, '') });
       }
     }
   }
   return out;
+}
+
+/**
+ * Ligorna till widgeten, så att den själv kan hämta veckans matchup när appen är stängd:
+ * [{ id, team, me, opp }] (färgerna per sida). null = inga ligor sparade än (behåll det widgeten har).
+ */
+export function widgetLeagues(saved) {
+  if (!Array.isArray(saved)) return null;
+  return saved.filter((l) => l?.id && l.team != null && l.mark !== false).map((l) => ({
+    id: String(l.id), team: String(l.team), me: l.colors?.me || DEFAULT_COLORS.me, opp: l.colors?.opp || DEFAULT_COLORS.opp,
+  }));
 }
 
 export function initNative({ store, esc }) {
@@ -65,7 +76,13 @@ export function initNative({ store, esc }) {
   let games = null; // dagens matcher för valet av matcher
   let wcfg = { ...DEFAULT_WIDGET, ...(store.get('rs.widget', null) || {}) };
   let wplayers = null;
-  const sendWidget = () => { if (info?.widget) call('setWidget', { cfg: wcfg, ...(wplayers ? { players: wplayers } : {}) }).catch(() => {}); };
+  const sendWidget = () => {
+    if (!info?.widget) return;
+    const leagues = widgetLeagues(store.get('rs.yleagues', null));
+    call('setWidget', { cfg: wcfg, ...(leagues ? { leagues } : {}), ...(wplayers ? { players: wplayers } : {}) }).catch(() => {});
+    // Skicka varje hämtning en gång: en app som legat i bakgrunden får inte lägga tillbaka förra veckans spelare
+    wplayers = null;
+  };
 
   // Knapp i toppen (klocka) och dialogen
   const btn = document.createElement('button');
@@ -299,7 +316,7 @@ export function initNative({ store, esc }) {
     },
     /** Anropas när en inställning ändras i appen (rs.yleagues, rs.push från profilen …). */
     changed(key) {
-      if (key === 'rs.yleagues') setTimeout(() => sync(), 500);
+      if (key === 'rs.yleagues') setTimeout(() => { sync(); sendWidget(); }, 500);
       if (key === 'rs.push') { prefs = read(); call('setPrefs', { prefs }).catch(() => {}); paintBtn(); }
     },
   };

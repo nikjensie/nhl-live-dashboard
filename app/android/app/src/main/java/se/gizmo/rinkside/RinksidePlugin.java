@@ -173,10 +173,19 @@ public class RinksidePlugin extends Plugin {
         JSObject cfg = call.getObject("cfg");
         if (cfg != null) e.putString("wcfg", cfg.toString());
         com.getcapacitor.JSArray players = call.getArray("players");
-        if (players != null) e.putString("wplayers", players.toString());
+        if (players != null) e.putString("wplayers", players.toString()).putLong("wplayersAt", System.currentTimeMillis());
+        // Ligorna, så att widgeten själv kan hämta veckans matchup när appen är stängd
+        com.getcapacitor.JSArray leagues = call.getArray("leagues");
+        boolean changed = leagues != null && !leagues.toString().equals(Prefs.sp(getContext()).getString("wleagues", null));
+        if (leagues != null) e.putString("wleagues", leagues.toString());
+        if (changed && players == null) e.putLong("wplayersAt", 0);
+        if (leagues != null && leagues.length() == 0) e.putString("wplayers", "[]");
         e.apply();
         android.content.Context c = getContext().getApplicationContext();
-        if (ScoreWidget.present(c)) new Thread(() -> ScoreWidget.renderCached(c)).start();
+        if (ScoreWidget.present(c)) new Thread(() -> {
+            if (changed && players == null) ScoreWidget.refreshPlayers(c);
+            ScoreWidget.renderCached(c);
+        }).start();
         call.resolve();
     }
 
