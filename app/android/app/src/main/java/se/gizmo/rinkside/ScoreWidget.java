@@ -657,7 +657,7 @@ public class ScoreWidget extends AppWidgetProvider {
             // Hårda mellanslag inom en sida, så att en radbrytning hamnar mellan
             // mina spelare och motståndarens. En sida som ensam är för lång får
             // vanliga mellanslag kvar och kan brytas där det behövs.
-            if (txt.length() <= 40) txt = txt.replace(' ', '\u00A0').replace('-', '\u2011');
+            if (txt.length() <= 52) txt = txt.replace(' ', '\u00A0').replace('-', '\u2011');
             add(b, txt, col);
         }
         return b;
