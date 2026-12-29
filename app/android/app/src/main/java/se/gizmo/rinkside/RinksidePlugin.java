@@ -133,8 +133,8 @@ public class RinksidePlugin extends Plugin {
         switch (kind) {
             case "mine":
                 d.put("title", "🚨 Din spelare · UTA 2–5 EDM");
-                d.put("body", "C. McDavid (12) (Draisaitl, Bouchard)\n3:04 i tredje perioden · PP");
-                d.put("html", "<b>C. McDavid</b> (12) <i>(Draisaitl, Bouchard)</i><br>3:04 i tredje perioden · PP");
+                d.put("body", "Connor McDavid (12) (Leon Draisaitl, Evan Bouchard)\n3:04 i tredje perioden · PP");
+                d.put("html", "<b>Connor McDavid</b> (12) <i>(Leon Draisaitl, Evan Bouchard)</i><br>3:04 i tredje perioden · PP");
                 break;
             case "opp":
                 d.put("title", "Motståndarens spelare · TOR 2–1 BOS");

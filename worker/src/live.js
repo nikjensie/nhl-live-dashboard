@@ -52,7 +52,8 @@ export function liveData(g, { fresh = false } = {}) {
     fresh: fresh ? 1 : 0,
   };
   if (last) {
-    data.last = `${abbrev(last.name)}${last.goalsToDate ? ` (${last.goalsToDate})` : ''}`;
+    const name = `${abbrev(last.firstName)} ${abbrev(last.lastName)}`.trim() || abbrev(last.name);
+    data.last = `${name}${last.goalsToDate ? ` (${last.goalsToDate})` : ''}`;
     data.lastTeam = abbrev(last.teamAbbrev);
     data.lastWhen = periodText(last.periodDescriptor || { number: last.period, periodType: 'REG' }, last.timeInPeriod);
   }

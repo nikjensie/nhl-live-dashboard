@@ -35,9 +35,9 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' },
 });
 
-async function getJson(url, budget) {
+async function getJson(url, budget, timeout = 0) {
   budget.use();
-  const r = await fetch(url, { headers: { 'User-Agent': 'Rinkside-push' }, cf: { cacheTtl: 0 } });
+  const r = await fetch(url, { headers: { 'User-Agent': 'Rinkside-push' }, cf: { cacheTtl: 0 }, ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}) });
   if (!r.ok) throw new Error(`${url} svarade ${r.status}`);
   return r.json();
 }
@@ -53,23 +53,25 @@ async function kvPut(env, k, v, budget) {
 }
 
 // ---------- Texter ----------
-const short = (first, last) => `${(first || '').slice(0, 1)}. ${last || ''}`.trim();
 const periodName = (n, type) => (type === 'SO' ? 'straffar' : type === 'OT' ? (n > 4 ? `${n - 3}OT` : 'OT') : `P${n}`);
 const STRENGTH = { pp: 'PP', sh: 'SH', en: 'tom bur' };
 function scoreLine(g, a, h) { return `${g.awayTeam.abbrev} ${a}–${h} ${g.homeTeam.abbrev}`; }
 
-export function goalText(g, x) {
+const fullName = (r) => `${r?.firstName?.default || ''} ${r?.lastName?.default || ''}`.trim();
+
+/**
+ * Målets texter med för- och efternamn. Assisterna har bara initial i målflödet ("L. Draisaitl"),
+ * så förnamnen tas ur trupplistan i play-by-play; saknas den visas initialen.
+ */
+export function goalText(g, x, pbp = null) {
   const p = x.periodDescriptor || { number: x.period };
-  const assists = (x.assists || []).map((a) => {
-    const raw = a.name?.default || '';
-    return { raw, short: raw.replace(/^\S+\.\s*/, '') };
-  }).filter((a) => a.raw);
+  const spots = new Map((pbp?.rosterSpots || []).map((r) => [r.playerId, r]));
+  const assists = (x.assists || []).map((a) => fullName(spots.get(a.playerId)) || a.name?.default || '').filter(Boolean);
   const tags = [STRENGTH[x.strength], x.goalModifier === 'empty-net' ? 'tom bur' : null].filter(Boolean);
   const when = p.periodType === 'SO' ? 'Straffar' : `${periodName(p.number, p.periodType)} ${x.timeInPeriod}`;
   return {
     score: scoreLine(g, x.awayScore, x.homeScore),
-    scorer: `${x.firstName?.default || ''} ${x.lastName?.default || ''}`.trim(),
-    short: x.name?.default || x.lastName?.default || '',
+    scorer: fullName(x) || x.name?.default || '',
     total: x.goalsToDate,
     assists,
     when: [when, ...new Set(tags)].join(' · '),
@@ -85,9 +87,9 @@ const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 export function goalLines(gt, marks = {}, extra = '') {
   const b = (on, t) => (on ? `<b>${escHtml(t)}</b>` : escHtml(t));
   const total = gt.total != null ? ` (${gt.total})` : '';
-  const ass = gt.assists.map((a) => a.short);
-  const plain = `${gt.short}${total}${ass.length ? ` (${ass.join(', ')})` : ''}${extra ? ` · ${extra.replace(/<[^>]+>/g, '')}` : ''}`;
-  const html = `${b(marks.scorer, gt.short)}${escHtml(total)}${ass.length ? ` <i>(${gt.assists.map((a, k) => b(marks.assists?.[k], a.short)).join(', ')})</i>` : ''}${extra ? ` · ${extra}` : ''}`;
+  const ass = gt.assists;
+  const plain = `${gt.scorer}${total}${ass.length ? ` (${ass.join(', ')})` : ''}${extra ? ` · ${extra.replace(/<[^>]+>/g, '')}` : ''}`;
+  const html = `${b(marks.scorer, gt.scorer)}${escHtml(total)}${ass.length ? ` <i>(${gt.assists.map((a, k) => b(marks.assists?.[k], a)).join(', ')})</i>` : ''}${extra ? ` · ${extra}` : ''}`;
   return { body: `${plain}\n${gt.time}`, html: `${html}<br>${escHtml(gt.time)}` };
 }
 
@@ -197,7 +199,7 @@ export function goalieFor(pbp, x) {
   const r = (pbp.rosterSpots || []).find((s) => s.playerId === id);
   if (!r) return null;
   const team = r.teamId === pbp.homeTeam?.id ? pbp.homeTeam.abbrev : pbp.awayTeam?.abbrev;
-  return { name: `${r.firstName?.default || ''} ${r.lastName?.default || ''}`.trim(), team };
+  return { name: fullName(r), team };
 }
 
 // ---------- Körningen ----------
@@ -240,17 +242,18 @@ export async function runOnce(env, { force = false } = {}) {
       let data;
       if (ev.type === 'goal') {
         const x = ev.goal;
-        const gt = goalText(g, x);
+        // Play-by-play ger assisternas förnamn och målvakten som släppte in målet
+        if (!pbpCache.has(g.id) && budget.left() > 3) {
+          pbpCache.set(g.id, await getJson(`${NHL}/gamecenter/${g.id}/play-by-play`, budget, 5000).catch(() => null));
+        }
+        const pbp = pbpCache.get(g.id);
+        const gt = goalText(g, x, pbp);
         const scoringTeam = x.teamAbbrev?.default || x.teamAbbrev;
         data = { ...baseData(g, 'goal', `g-${g.id}-${goalKey(x)}`), title: `🚨 Mål ${scoringTeam}! ${gt.score}`, ...goalLines(gt) };
         // Allmänt meddelande först, så att den personliga notisen (högre rang) kan ersätta den på telefonen
         if (budget.left() > 1) { const r = await send(env, oauth, { topic: TOPIC }, data, budget); if (r.ok) log.sent++; }
 
         if (personalWanted && rosters.size) {
-          if (!pbpCache.has(g.id) && budget.left() > 3) {
-            pbpCache.set(g.id, await getJson(`${NHL}/gamecenter/${g.id}/play-by-play`, budget).catch(() => null));
-          }
-          const pbp = pbpCache.get(g.id);
           const goal = {
             team: scoringTeam,
             scorer: { name: gt.scorer },

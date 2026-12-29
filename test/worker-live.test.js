@@ -32,6 +32,8 @@ test('data: ställning, mål som lag-period-sekunder och senaste målet', () => 
   assert.equal(d.rem, 736);
   assert.equal(d.goals, 'a1-318,h2-80,a2-362');
   assert.equal(d.last, 'T. Zegras (8)');
+  const named = { ...goal(2, '06:02', 'PHI', 'T. Zegras', 8), firstName: { default: 'Trevor' }, lastName: { default: 'Zegras' } };
+  assert.equal(liveData(game({ goals: [named] })).last, 'Trevor Zegras (8)');
   assert.equal(d.lastTeam, 'PHI');
   assert.equal(d.lastWhen, '6:02 i andra perioden');
   assert.equal(d.fresh, 1);
