@@ -142,7 +142,22 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (L.waivers?.has(k)) return { owner: 'W', until: L.waivers.get(k) || null };
     return { owner: 'FA' };
   }
+  // Vald dag i kalendern: alla lags trupper som de stod den dagen (bänken ändras dag för dag)
+  async function loadDayRosters(L, force) {
+    const date = dayDate();
+    if (!date || topOpt.period !== 'today' || topOpt.view !== 'teams' || !L.data) return;
+    const d = ((L.dayRosters ||= {})[date] ||= { at: 0, teams: new Map() });
+    if (d.loading || (!force && Date.now() - d.at < 30 * 60_000)) return;
+    d.loading = true;
+    let failed = false;
+    await Promise.all(L.data.matchups.flatMap((m) => m.teams).map(async (t) => {
+      try { d.teams.set(String(t.id), (await fetchJson(`/api/league?yahoo=${L.id}&team=${t.id}&date=${date}`)).players); } catch { failed = true; }
+    }));
+    Object.assign(d, { loading: false, done: true, at: failed ? 0 : Date.now() });
+    if (mode === 'top' && dayDate() === date) render();
+  }
   async function loadTop(L, force) {
+    loadDayRosters(L, force);
     const k = topKey();
     const cur = L.top?.[k];
     const day = topOpt.period === 'today';
@@ -307,12 +322,14 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
   function teamsSection(L, i) {
     const name = L.data?.name || `Liga ${L.id}`;
     const fs = days[dayDate()]?.data;
+    const dated = dayDate() ? L.dayRosters?.[dayDate()] : null;
+    const rosters = dayDate() ? (dated?.done ? dated.teams : null) : L.teamRosters;
     const headHtml = `<div class="yl-head"><div><b>${esc(name)}</b><span>Flest fantasypoäng per lag · ${dayDate() ? esc(dayLabel()) : 'i dag'}</span></div></div>`;
-    if (!fs || !L.teamRosters || !L.data) return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}<p class="yl-foot">Hämtar…</p></section>`;
+    if (!fs || !rosters || !L.data) return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}<p class="yl-foot">Hämtar…</p></section>`;
     const look = statsIndex(fs);
     const mu = myMatchup(L);
     const rows = L.data.matchups.flatMap((m) => m.teams)
-      .map((t) => ({ t, d: L.teamRosters.has(String(t.id)) ? teamDay(L.teamRosters.get(String(t.id)), fs, look) : null }))
+      .map((t) => ({ t, d: rosters.has(String(t.id)) ? teamDay(rosters.get(String(t.id)), fs, look) : null }))
       .sort((a, b) => (b.d?.total ?? -1) - (a.d?.total ?? -1));
     const best = rows[0]?.d?.total > 0 ? rows[0].d.total : null;
     const at = new Date(days[dayDate()].at).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
@@ -330,7 +347,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
               <span>${p.state === 'live' && !p.bench ? '<i class="dot"></i>' : ''}${esc(p.name)} <small>${esc(p.team)}${p.bench ? ' · bänk, räknas inte' : p.state === 'pre' ? ' · har inte spelat än' : p.line ? ` · ${esc(p.line)}` : ''}</small></span>
               <b>${p.state === 'pre' && !p.fp ? '' : fmt1(p.fp)}</b></div>`).join('') : '<p>Inga spelare i dagens matcher.</p>'}</div>` : ''}</li>`;
       }).join('')}</ol>
-      <p class="yl-foot">Uträknat ur NHL:s matchstatistik kl. ${at} · startuppställning enligt nuvarande trupper</p>
+      <p class="yl-foot">${dayDate() ? 'Yahoos trupper och poäng för den valda dagen' : `Uträknat ur NHL:s matchstatistik kl. ${at} · startuppställning enligt nuvarande trupper`}</p>
     </section>`;
   }
   function topSection(L, i) {

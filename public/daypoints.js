@@ -30,8 +30,9 @@ export function teamDay(roster, fs, lookup = statsIndex(fs)) {
   const out = { total: 0, live: 0, rest: 0, played: 0, players: [] };
   for (const p of roster || []) {
     const st = lookup(p.team, p.name);
-    const fp = st ? fantasyPoints(st, st.goalie ?? p.goalie) : 0;
     const state = fs?.teams?.[nhlAbbr(p.team)] || null;
+    // Trupp för ett visst datum: Yahoos egna poäng när matchen är slut (ligans poängsystem, rättad statistik)
+    const fp = state === 'final' && Number.isFinite(p.fp) ? p.fp : st ? fantasyPoints(st, st.goalie ?? p.goalie) : 0;
     const bench = benched(p);
     if (!bench) {
       out.total += fp;
