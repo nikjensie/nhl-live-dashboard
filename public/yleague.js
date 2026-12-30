@@ -13,7 +13,7 @@ const REFRESH_MS = 5 * 60_000;
 const MAX = 2;
 const NO_SCORING = 'Ligans poängsystem kunde inte läsas från Yahoo.';
 
-export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => null }) {
+export function initYLeague({ store, esc, onRosters, onMarks, onNotice, getDate = () => null, getShown = () => null }) {
   const root = document.querySelector('#fantasy');
   // Sökrutan ligger utanför det som ritas om, så att fokus och text står kvar
   if (root) root.innerHTML = `<div class="yl-mode" role="tablist" aria-label="Visa">
@@ -58,11 +58,37 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
 
   const myMatchup = (L) => L.data?.matchups.find((m) => m.teams.some((t) => String(t.id) === String(L.team)));
 
-  function emit() {
-    const leagues = y.leagues.map((L, i) => L.rosters && L.mark && {
-      key: `y${L.id}`, name: L.data?.name || `Liga ${L.id}`, me: { players: L.rosters.me }, opp: { players: L.rosters.opp }, colors: L.colors,
+  // Nuvarande trupper (onRosters: widgeten och notiserna) och trupperna för matchdagen som visas
+  // (onMarks: markeringarna i mållistan och på matchkorten).
+  const pack = (pick) => {
+    const leagues = y.leagues.map((L) => {
+      const r = L.mark && pick(L);
+      return r && { key: `y${L.id}`, name: L.data?.name || `Liga ${L.id}`, me: { players: r.me }, opp: { players: r.opp }, colors: L.colors };
     }).filter(Boolean);
-    onRosters(leagues.length ? { loggedIn: true, leagues } : null);
+    return leagues.length ? { loggedIn: true, leagues } : null;
+  };
+  const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  function shownRosters(L) {
+    const date = getShown();
+    if (date && L.day?.date === date) return L.day.rosters;
+    // I dag duger den nuvarande truppen tills dagens är hämtad; en annan dag visas hellre inget än fel
+    return !date || date === etToday() ? L.rosters : null;
+  }
+  const emitMarks = () => onMarks(pack(shownRosters));
+  function emit() { onRosters(pack((L) => L.rosters)); emitMarks(); }
+
+  /** Min trupp och veckans motståndares, som de stod den visade matchdagen. */
+  async function loadShown(L) {
+    const date = getShown(), team = L.team;
+    if (!date || !team) return;
+    const get = (t) => fetchJson(`/api/league?yahoo=${L.id}&team=${t}&date=${date}`);
+    try {
+      const me = await get(team);
+      const opp = me.opp ? (await get(me.opp)).players : [];
+      if (L.team !== team || getShown() !== date) return; // bytt lag eller dag under tiden
+      L.day = { date, rosters: { me: me.players, opp } };
+      emitMarks();
+    } catch (e) { console.warn('Truppen för dagen kunde inte hämtas', L.id, date, e.message); }
   }
 
   async function fetchJson(url) {
@@ -99,7 +125,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
       L.error = `Kunde inte hämta ligan från Yahoo: ${e.message}`;
     }
     render();
-    if (L.team) loadRosters(L);
+    if (L.team) { loadRosters(L); loadShown(L); }
     // Dagens topplista behöver ligans lag för att hitta ägarna
     if (mode === 'top' && topOpt.period === 'today' && L.data && (!L.owners || !L.top?.[topKey()]?.players)) loadTop(L, true);
   }
@@ -406,11 +432,11 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     if (!sel) return;
     const L = y.leagues[+sel.dataset.ylTeam];
     L.team = sel.value || null;
-    L.rosters = null;
+    L.rosters = null; L.day = null;
     persist();
     emit();
     render();
-    if (L.team) loadRosters(L);
+    if (L.team) { loadRosters(L); loadShown(L); }
   });
   el?.addEventListener('click', (e) => {
     const mk = e.target.closest('[data-yl-mark],[data-yl-color],[data-yl-colreset],[data-yl-palclose]');
@@ -471,7 +497,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
       y.leagues.push(L);
     } else {
       L = y.leagues[+kind];
-      if (L.id !== id) Object.assign(L, { id, team: null, mark: true, colors: null, data: null, error: '', rosters: null });
+      if (L.id !== id) Object.assign(L, { id, team: null, mark: true, colors: null, data: null, error: '', rosters: null, day: null });
     }
     y.form = null;
     persist();
@@ -555,6 +581,8 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
 
   return {
     start: load,
+    /** Matchdagen som visas har bytts: markeringarna följer den dagens trupper. */
+    shownChanged() { emitMarks(); y.leagues.forEach(loadShown); },
     dateChanged() {
       if (mode === 'top' && topOpt.period === 'today') { render(); y.leagues.forEach((L) => loadTop(L)); }
     },

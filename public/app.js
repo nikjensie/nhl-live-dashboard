@@ -131,8 +131,10 @@ async function fetchScores() {
       for (const g of data.games) if (g.state === 'final' && was.get(g.id) === 'live' && !state.revealed.has(g.id) && !state.hiddenLive.has(g.id)) { state.revealed.add(g.id); changed = true; }
       if (changed) saveRevealed();
     }
+    const newDay = data.date !== state.scores?.date;
     state.scores = data;
     state.fetchedAt = Date.now();
+    if (newDay && data.date !== state.marksDate) { state.marksDate = data.date; yl?.shownChanged(); }
     renderAll();
     refreshOnIce();
     fetchPreds();
@@ -1336,7 +1338,9 @@ const yl = !FANTASY && !DEMO ? initYLeague({
   store, esc,
   onNotice: (m) => notice(m, 9000),
   getDate: () => state.date, // vald dag i kalendern (null = i dag)
-  onRosters(r) { state.ylea = r; rebuildMarks(); if (state.scores) renderAll(); native?.rosters(r); },
+  getShown: () => state.date || state.scores?.date || null, // matchdagen som visas
+  onMarks(r) { state.ylea = r; rebuildMarks(); if (state.scores) renderAll(); },
+  onRosters(r) { native?.rosters(r); },
 }) : null;
 yl?.start();
 if (matchup.openOnStart && MATCHUP) setView('matchup');

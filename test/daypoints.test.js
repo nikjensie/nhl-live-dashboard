@@ -73,3 +73,11 @@ test('namnar i samma lag blandas inte ihop', async () => {
   assert.equal(look('PIT', 'Yegor Chinakhov', ['LW']).name, 'Egor Chinakhov');
   assert.equal(look('PIT', 'Chinakhov').name, 'Egor Chinakhov');
 });
+
+test('veckans motståndare läses från lagsidans matchup-länk', async () => {
+  const { weekOpponent } = await import('../lib/yleague.js');
+  const html = '<a href="/hockey/10098/matchup?week=13&amp;mid1=1&amp;mid2=6">x</a>';
+  assert.equal(weekOpponent(html, 1), '6');
+  assert.equal(weekOpponent(html, '6'), '1');
+  assert.equal(weekOpponent(html, 2), null);
+});

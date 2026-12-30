@@ -1,6 +1,6 @@
 import { readJson, writeJson } from '../lib/store.js';
 import { query, sendJson } from '../lib/http.js';
-import { parseLeaguePage, fetchLeaguePage, textTokens, parsePlayerList, statPeriod, dayFanPts, leagueScoring } from '../lib/yleague.js';
+import { parseLeaguePage, fetchLeaguePage, textTokens, parsePlayerList, statPeriod, dayFanPts, leagueScoring, weekOpponent } from '../lib/yleague.js';
 import { etDate, addDays } from '../lib/nhl.js';
 import { parsePaste } from '../public/roster.js';
 import {
@@ -163,7 +163,7 @@ export default async function handler(req, res) {
           ...(fp[i] != null ? { fp: fp[i] } : {}) }));
         // Äldre dagar är färdiga; gårdagen kan ännu få rättad statistik
         const cache = date && date < addDays(etDate(), -1) ? 'public, s-maxage=21600, stale-while-revalidate=21600' : 'public, s-maxage=300, stale-while-revalidate=300';
-        return sendJson(res, 200, { id: teamId, ...(date ? { date } : {}), players, fetchedAt: new Date().toISOString() }, { 'Cache-Control': cache });
+        return sendJson(res, 200, { id: teamId, ...(date ? { date, opp: weekOpponent(tp.html, teamId) } : {}), players, fetchedAt: new Date().toISOString() }, { 'Cache-Control': cache });
       }
       const [page, scoring] = await Promise.all([fetchLeaguePage(y), leagueScoring(y)]);
       if (query(req).get('debug') === '1') {
