@@ -67,12 +67,13 @@ export function initYLeague({ store, esc, onRosters, onMarks, onNotice, getDate 
     }).filter(Boolean);
     return leagues.length ? { loggedIn: true, leagues } : null;
   };
-  const etToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  // Yahoos fantasydag: byter 03.00 östkusttid (09.00 svensk tid)
+  const yahooToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(Date.now() - 3 * 3600_000));
   function shownRosters(L) {
     const date = getShown();
     if (date && L.day?.date === date) return L.day.rosters;
     // I dag duger den nuvarande truppen tills dagens är hämtad; en annan dag visas hellre inget än fel
-    return !date || date === etToday() ? L.rosters : null;
+    return !date || date === yahooToday() ? L.rosters : null;
   }
   const emitMarks = () => onMarks(pack(shownRosters));
   function emit() { onRosters(pack((L) => L.rosters)); emitMarks(); }

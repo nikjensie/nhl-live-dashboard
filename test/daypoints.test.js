@@ -81,3 +81,12 @@ test('veckans motståndare läses från lagsidans matchup-länk', async () => {
   assert.equal(weekOpponent(html, '6'), '1');
   assert.equal(weekOpponent(html, 2), null);
 });
+
+test('fantasydagen byter 09.00 svensk tid, sommar som vinter', async () => {
+  const { fantasyDate } = await import('../lib/nhl.js');
+  assert.equal(fantasyDate(new Date('2026-12-30T08:59:00+01:00')), '2026-12-29');
+  assert.equal(fantasyDate(new Date('2026-12-30T09:00:00+01:00')), '2026-12-30');
+  assert.equal(fantasyDate(new Date('2026-12-31T00:30:00+01:00')), '2026-12-30');
+  assert.equal(fantasyDate(new Date('2027-04-10T08:59:00+02:00')), '2027-04-09');
+  assert.equal(fantasyDate(new Date('2027-04-10T09:00:00+02:00')), '2027-04-10');
+});
