@@ -1,5 +1,5 @@
 // Dagens fantasypoäng per lag: lagets trupp (Yahoos lagsida) + dagens matchstatistik (/api/fstats)
-// räknat med ligans poängsystem. Bara spelare i startuppställningen räknas; bänk och IR visas
+// räknat med ligans poängsystem (weights, från Yahoos inställningssida). Bara spelare i startuppställningen räknas; bänk och IR visas
 // men ingår inte i summan. Används av matchup-korten ("I dag") och Topplistans läge Lag.
 
 import { nhlAbbr, splitName } from './marks.js';
@@ -8,15 +8,31 @@ import { fantasyPoints } from './roster.js';
 const key = (team, name) => { const { init, last } = splitName(name); return `${nhlAbbr(team)}|${init}|${last}`; };
 const lastKey = (team, name) => `${nhlAbbr(team)}|${splitName(name).last}`;
 
-/** Slå upp spelare i dagens statistik på lag + initial + efternamn, annars lag + efternamn (om entydigt). */
+// Yegor/Egor, Jevgeni/Evgeni: samma namn trots olika initial
+const firstInit = (name) => splitName(String(name).trim().replace(/^(?:y(?=[aeu])|j(?=e[vw]))/i, '')).init;
+/** Kan spelaren i statistiken vara den i truppen? Backar och forwards skiljs åt (VAN har två Elias Pettersson). */
+const samePos = (st, pos) => {
+  const list = [pos].flat().filter(Boolean);
+  if (!list.length || !st.pos) return true;
+  const group = (x) => (x === 'G' || x === 'D' ? x : 'F');
+  return list.some((x) => group(x) === group(st.pos));
+};
+
+/**
+ * Slå upp spelare i dagens statistik på lag + initial + efternamn, annars lag + efternamn (om entydigt
+ * och förnamnet kan vara samma: Luke Hughes ska inte få Jack Hughes poäng när han inte spelar).
+ */
 export function statsIndex(fs) {
   const byKey = new Map(), byLast = new Map();
-  for (const p of fs?.players || []) {
-    byKey.set(key(p.team, p.name), p);
-    const lk = lastKey(p.team, p.name);
-    byLast.set(lk, byLast.has(lk) ? null : p);
-  }
-  return (team, name) => byKey.get(key(team, name)) || byLast.get(lastKey(team, name)) || null;
+  const push = (m, k, p) => { if (m.has(k)) m.get(k).push(p); else m.set(k, [p]); };
+  for (const p of fs?.players || []) { push(byKey, key(p.team, p.name), p); push(byLast, lastKey(p.team, p.name), p); }
+  return (team, name, pos) => {
+    const exact = (byKey.get(key(team, name)) || []).filter((p) => samePos(p, pos));
+    if (exact.length) return exact[0];
+    const init = firstInit(name);
+    const near = (byLast.get(lastKey(team, name)) || []).filter((p) => samePos(p, pos) && (!init || !firstInit(p.name) || firstInit(p.name) === init));
+    return near.length === 1 ? near[0] : null;
+  };
 }
 
 const benched = (p) => p.active === false || p.slot === 'BN' || /^IR/.test(p.slot || '');
@@ -26,13 +42,13 @@ const benched = (p) => p.active === false || p.slot === 'BN' || /^IR/.test(p.slo
  * live = startspelare vars match pågår, rest = vars match inte har börjat, played = vars match är slut.
  * players = de som fått poäng eller spelar just nu, sorterade på poäng (bänk sist).
  */
-export function teamDay(roster, fs, lookup = statsIndex(fs)) {
+export function teamDay(roster, fs, lookup = statsIndex(fs), weights = undefined) {
   const out = { total: 0, live: 0, rest: 0, played: 0, players: [] };
   for (const p of roster || []) {
-    const st = lookup(p.team, p.name);
+    const st = lookup(p.team, p.name, p.pos);
     const state = fs?.teams?.[nhlAbbr(p.team)] || null;
     // Trupp för ett visst datum: Yahoos egna poäng när matchen är slut (ligans poängsystem, rättad statistik)
-    const fp = state === 'final' && Number.isFinite(p.fp) ? p.fp : st ? fantasyPoints(st, st.goalie ?? p.goalie) : 0;
+    const fp = state === 'final' && Number.isFinite(p.fp) ? p.fp : st ? fantasyPoints(st, st.goalie ?? p.goalie, weights) : 0;
     const bench = benched(p);
     if (!bench) {
       out.total += fp;

@@ -11,6 +11,7 @@ import { PALETTE, cleanColors, styleAttr } from './palette.js';
 
 const REFRESH_MS = 5 * 60_000;
 const MAX = 2;
+const NO_SCORING = 'Ligans poängsystem kunde inte läsas från Yahoo.';
 
 export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => null }) {
   const root = document.querySelector('#fantasy');
@@ -91,6 +92,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
   async function loadLeague(L) {
     try {
       L.data = await fetchJson(`/api/league?yahoo=${L.id}`);
+      if (L.data.scoring) L.scoring = L.data.scoring; // annars gäller det senast kända
       L.error = '';
       milestones(L);
     } catch (e) {
@@ -99,7 +101,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     render();
     if (L.team) loadRosters(L);
     // Dagens topplista behöver ligans lag för att hitta ägarna
-    if (mode === 'top' && topOpt.period === 'today' && L.data && !L.owners) loadTop(L, true);
+    if (mode === 'top' && topOpt.period === 'today' && L.data && (!L.owners || !L.top?.[topKey()]?.players)) loadTop(L, true);
   }
 
   // Topplistan hämtas bara när den visas, och högst var 5:e minut per period och filter.
@@ -161,6 +163,7 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const k = topKey();
     const cur = L.top?.[k];
     const day = topOpt.period === 'today';
+    if (day && !L.data) return; // poängsystemet kommer med ligan; loadLeague fortsätter här
     // Dagens lista uppdateras varannan minut, en avslutad dag behöver inte hämtas om
     const maxAge = day ? (dayDate() ? 30 * 60_000 : 2 * 60_000) : REFRESH_MS;
     if (!force && cur && (cur.loading || Date.now() - cur.at < maxAge)) return;
@@ -170,8 +173,9 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
       if (day) {
         const date = dayDate();
         const [fs] = await Promise.all([dayStats(date, force), loadSearchData()]);
+        if (!L.scoring) throw new Error(NO_SCORING);
         let players = (fs.players || []).map((p) => ({
-          name: p.name, team: p.team, pos: p.pos, gp: null, live: p.live, fp: fantasyPoints(p, p.goalie), ...ownerOf(L, p),
+          name: p.name, team: p.team, pos: p.pos, gp: null, live: p.live, fp: fantasyPoints(p, p.goalie, L.scoring), ...ownerOf(L, p),
         })).filter((p) => p.fp !== 0);
         if (topOpt.avail) players = players.filter((p) => p.owner === 'FA' || p.owner === 'W');
         players.sort((a, b) => b.fp - a.fp);
@@ -299,8 +303,8 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const top = all.length ? Math.max(...all) : null;
     const at = new Date(L.data.fetchedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
     const fsT = days['']?.data;
-    const look = fsT && L.teamRosters ? statsIndex(fsT) : null;
-    const day = (t) => (look && L.teamRosters.has(String(t.id)) ? teamDay(L.teamRosters.get(String(t.id)), fsT, look) : null);
+    const look = fsT && L.teamRosters && L.scoring ? statsIndex(fsT) : null;
+    const day = (t) => (look && L.teamRosters.has(String(t.id)) ? teamDay(L.teamRosters.get(String(t.id)), fsT, look, L.scoring) : null);
     return `<section class="yl-league"${styleAttr(L.colors)}>${head(L.data.name || 'Ligan', `Vecka ${L.data.week ?? '–'}`)}
       ${L.error ? `<p class="mu-msg">${esc(L.error)}</p>` : ''}
       ${list.map((m) => `<a class="yl-mu${m === mine ? ' mine' : ''}" href="${esc(m.url)}" target="_blank" rel="noopener">
@@ -325,11 +329,12 @@ export function initYLeague({ store, esc, onRosters, onNotice, getDate = () => n
     const dated = dayDate() ? L.dayRosters?.[dayDate()] : null;
     const rosters = dayDate() ? (dated?.done ? dated.teams : null) : L.teamRosters;
     const headHtml = `<div class="yl-head"><div><b>${esc(name)}</b><span>Flest fantasypoäng per lag · ${dayDate() ? esc(dayLabel()) : 'i dag'}</span></div></div>`;
+    if (L.data && !L.scoring) return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}<p class="yl-foot">${NO_SCORING}</p></section>`;
     if (!fs || !rosters || !L.data) return `<section class="yl-league yl-top"${styleAttr(L.colors)}>${headHtml}<p class="yl-foot">Hämtar…</p></section>`;
     const look = statsIndex(fs);
     const mu = myMatchup(L);
     const rows = L.data.matchups.flatMap((m) => m.teams)
-      .map((t) => ({ t, d: rosters.has(String(t.id)) ? teamDay(rosters.get(String(t.id)), fs, look) : null }))
+      .map((t) => ({ t, d: rosters.has(String(t.id)) ? teamDay(rosters.get(String(t.id)), fs, look, L.scoring) : null }))
       .sort((a, b) => (b.d?.total ?? -1) - (a.d?.total ?? -1));
     const best = rows[0]?.d?.total > 0 ? rows[0].d.total : null;
     const at = new Date(days[dayDate()].at).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });

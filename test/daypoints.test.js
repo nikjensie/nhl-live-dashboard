@@ -50,3 +50,26 @@ test('Yahoos dagspoäng läses i sidans ordning, null utan match', async () => {
   assert.deepEqual(dayFanPts(['C', 'Nick Suzuki', 'Player Note', 'MTL - C', 'x', 'L, 3-4 vs CBJ', 'x', 'x', 'CBJ', '2.30', '90%', '99%', '25', '0',
     'C', 'Leo Carlsson', 'ANA - C', 'x', 'x', '–', '65%', '96%', '32', '-', '-', 'LW', 'Matthew Knies', 'CBJ - LW,RW', 'W, 4-3 @ MTL', 'x', 'x', '@MTL', '-1.20', '57%', 'IR-LT', 'Injured Reserve', 'IR-NR']), [2.3, null, -1.2]);
 });
+
+test('poängsystemet läses från Yahoos inställningssida och används per liga', async () => {
+  const { parseScoring } = await import('../lib/yleague.js');
+  const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  const w = parseScoring(`<table>${row('Max Teams:', '10')}${row('Forwards/Defensemen Stat Category', 'Value')}${row('Goals (G)', '6')}${row('Assists (A)', '4')}`
+    + `${row('Plus/Minus (+/-)', '2')}${row('Powerplay Points (PPP)', '2')}${row('Shots on Goal (SOG)', '0.9')}${row('Goaltenders Stat Category', 'Value')}${row('Goals Against (GA)', '-3')}${row('Saves (SV)', '0.6')}</table>`);
+  assert.deepEqual(w, { G: 6, A: 4, '+/-': 2, PPP: 2, SOG: 0.9, GA: -3, SV: 0.6 });
+  assert.equal(parseScoring('<p>Forwards/Defensemen Stat Category</p><p>Goals (G)</p><p>Assists (A)</p>'), null);
+  const fs = { teams: { MTL: 'live' }, players: [{ name: 'Nick Suzuki', team: 'MTL', goalie: false, g: 0, a: 1, pm: 1, ppg: 0, ppa: 0, sog: 2 }] };
+  assert.equal(teamDay([{ name: 'Nick Suzuki', team: 'MTL', slot: 'C', active: true }], fs, undefined, w).total, 7.8);
+});
+
+test('namnar i samma lag blandas inte ihop', async () => {
+  const { statsIndex } = await import('../public/daypoints.js');
+  const p = (name, team, pos) => ({ name, team, pos });
+  const look = statsIndex({ players: [p('Jack Hughes', 'NJD', 'C'), p('Elias Pettersson', 'VAN', 'D'), p('Egor Chinakhov', 'PIT', 'L')] });
+  assert.equal(look('NJD', 'Luke Hughes', ['D']), null);
+  assert.equal(look('NJD', 'Jack Hughes', ['C']).name, 'Jack Hughes');
+  assert.equal(look('VAN', 'Elias Pettersson', ['C']), null);
+  assert.equal(look('VAN', 'Elias Pettersson', ['D']).pos, 'D');
+  assert.equal(look('PIT', 'Yegor Chinakhov', ['LW']).name, 'Egor Chinakhov');
+  assert.equal(look('PIT', 'Chinakhov').name, 'Egor Chinakhov');
+});

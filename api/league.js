@@ -1,6 +1,6 @@
 import { readJson, writeJson } from '../lib/store.js';
 import { query, sendJson } from '../lib/http.js';
-import { parseLeaguePage, fetchLeaguePage, textTokens, parsePlayerList, statPeriod, dayFanPts } from '../lib/yleague.js';
+import { parseLeaguePage, fetchLeaguePage, textTokens, parsePlayerList, statPeriod, dayFanPts, leagueScoring } from '../lib/yleague.js';
 import { etDate, addDays } from '../lib/nhl.js';
 import { parsePaste } from '../public/roster.js';
 import {
@@ -165,7 +165,7 @@ export default async function handler(req, res) {
         const cache = date && date < addDays(etDate(), -1) ? 'public, s-maxage=21600, stale-while-revalidate=21600' : 'public, s-maxage=300, stale-while-revalidate=300';
         return sendJson(res, 200, { id: teamId, ...(date ? { date } : {}), players, fetchedAt: new Date().toISOString() }, { 'Cache-Control': cache });
       }
-      const page = await fetchLeaguePage(y);
+      const [page, scoring] = await Promise.all([fetchLeaguePage(y), leagueScoring(y)]);
       if (query(req).get('debug') === '1') {
         const i = page.html.indexOf('matchup?week=');
         return sendJson(res, 200, { status: page.status, url: page.url, length: page.html.length, title: (/<title>([^<]*)/i.exec(page.html) || [])[1], excerpt: page.html.slice(Math.max(0, i - 3000), i + 6000) }, noStore);
@@ -174,7 +174,7 @@ export default async function handler(req, res) {
       if (page.status !== 200 || !data.matchups.length) {
         return sendJson(res, 502, { error: page.status === 200 ? 'Hittade inga matchups – är ligan publik hos Yahoo?' : `Yahoo svarade ${page.status}` }, { 'Cache-Control': 'public, s-maxage=60' });
       }
-      return sendJson(res, 200, { ...data, fetchedAt: new Date().toISOString() }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300' });
+      return sendJson(res, 200, { ...data, scoring, fetchedAt: new Date().toISOString() }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300' });
     }
     if (req.method === 'GET') {
       const id = query(req).get('id');

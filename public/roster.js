@@ -16,7 +16,7 @@ export const CATS = {
   GAA: { f: (s) => (s.toi ? (s.ga * 3600) / s.toi : null), low: true, goalie: true, ratio: 2 },
   'SV%': { f: (s) => (s.sa ? s.sv / s.sa : null), goalie: true, ratio: 3 },
 };
-// Poängsättning i ligan (H2H Points). Kategorier utan vikt ger 0 poäng.
+// Standardpoäng (Trades R Us, H2H Points) för inklistrade trupper; Yahoo-ligorna har sina egna (lib/yleague.js parseScoring). Kategorier utan vikt ger 0 poäng.
 export const POINTS = {
   G: 2, A: 1, P: 0, '+/-': 1, PPG: 1, PPA: 1, SHG: 3, SHA: 2, GWG: 1, SOG: 0.1, FW: 0.1, FL: -0.1, HIT: 0.1, BLK: 0.2,
   W: 4, L: -1, GA: -0.5, SV: 0.1, SHO: 5,
